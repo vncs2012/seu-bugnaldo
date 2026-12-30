@@ -1,0 +1,25 @@
+[build-system]
+requires = ["uv_build>=0.10,<0.13"]
+build-backend = "uv_build"
+
+[project]
+name = "seu-bugnaldo"
+version = "1.0.0"
+description = "Monte uma equipe de desenvolvimento e coordene tarefas com o Codex."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+count = ["tiktoken>=0.9,<1"]
+
+[project.scripts]
+bugnaldo = "bugnaldo.cli:main"
+
+[tool.uv.build-backend]
+module-root = ""
+module-name = "bugnaldo"
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"

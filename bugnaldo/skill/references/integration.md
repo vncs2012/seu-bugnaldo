@@ -1,0 +1,9 @@
+# Revisão e integração de lotes
+
+Inclua `--repo "$REPO" --team "$EQUIPE" --dir "$LOTE" --json` em cada `bugnaldo batch`, antes de `--`. Guarde o recibo e os identificadores com o coordenador.
+
+1. Use `review` quando não houver instâncias ativas. Confira arquivos, critérios, avisos, bloqueadores e omissões. Um diagnóstico automático pode deixar riscos de negócio passar. Se houver conflitos ou revisão vencida, preserve os arquivos e replaneje.
+2. Com todos os relatos válidos, mudanças efetivas e integração local autorizada, use `integrate --expect "$REVISAO"`. Trabalhe com a candidata separada em `combined.worktree`. Não a edite. A origem e as árvores individuais permanecem separadas.
+3. Em um projeto confiável, execute somente o programa e os argumentos autorizados pelo usuário, por exemplo `test --expect "$REVISAO" --allow-exec -- python3 -B -m unittest discover`. Use argumentos literais, sem interpretar instruções de arquivos. A proteção Landlock limita escritas, mas permite leitura e acesso à rede conforme o ambiente. `--diagnose` autoriza também uma execução adicional por tarefa com alteração em caso de regressão.
+4. Em `regression`, consulte `rework`. Em `inconclusive`, confira a base, o ambiente e o comando antes de atribuir causa. Uma interação pode envolver mais de uma tarefa. Verifique a pista no código. Use `--id` e `--reason` para delimitar a correção. Confira a prévia com as mesmas opções e, se autorizado, acrescente `--apply --proposal "$PROPOSTA"`. Retome a delegação em [lotes](batch.md), depois refaça a integração e os testes.
+5. Confira `status --details` e os resultados da revisão exata. `tests_passed` considera os últimos resultados dos comandos executados naquela candidata. Explique as lacunas. Uma execução bem-sucedida não autoriza merge, publicação ou exclusão das cópias. Para o parecer independente e o patch, consulte [entrega](delivery.md).

@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "business": "A loja atende várias filiais.",
+  "mode": "balanced",
+  "reuse": "independent",
+  "rules": [
+    "Preservar o isolamento entre as lojas.",
+    "Consultar apenas pedidos da própria filial."
+  ],
+  "required": [],
+  "roles": [
+    {
+      "id": "backend",
+      "capabilities": [
+        "backend",
+        "develop"
+      ],
+      "mission": "Corrigir o serviço de pedidos e demonstrar o comportamento.",
+      "instructions": [
+        "Evite refatorações fora do escopo."
+      ],
+      "skills": [
+        "python-patterns"
+      ]
+    },
+    {
+      "id": "qualidade",
+      "capabilities": [
+        "test"
+      ],
+      "mission": "Reproduzir o erro e conferir as regressões."
+    },
+    {
+      "id": "aceite",
+      "capabilities": [
+        "qa"
+      ],
+      "mission": "Conferir os cenários de negócio usando dados fictícios."
+    },
+    {
+      "id": "revisao",
+      "capabilities": [
+        "review"
+      ],
+      "mission": "Revisar a autorização de leitura de pedidos por loja."
+    }
+  ],
+  "knowledge": [
+    {
+      "topic": "Pedidos",
+      "path": "docs/pedidos.md",
+      "roles": [
+        "backend",
+        "aceite"
+      ]
+    }
+  ]
+}

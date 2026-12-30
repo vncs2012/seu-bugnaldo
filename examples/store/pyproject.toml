@@ -1,0 +1,7 @@
+[project]
+name = "loja-exemplo"
+version = "0.0.1"
+dependencies = ["fastapi"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

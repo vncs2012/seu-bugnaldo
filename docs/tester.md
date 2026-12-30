@@ -1,0 +1,23 @@
+# Revisão independente com evidências locais
+
+Use uma equipe com tester em leitura e uma tarefa iniciada por `orchestrate`. Depois da implementação, confira o relato e indique explicitamente os testes autorizados. Por exemplo, em um projeto Python confiável com arquivos rastreados e uma suíte unittest, use a reserva já obtida pelo coordenador.
+
+```bash
+bugnaldo advance --repo "$REPO" --team "$TEAM" --state "$STATE" \
+  --ticket "$TICKET" --instance dev1 --outcome passed \
+  --summary "$RESUMO" --evidence "$PROVA" --reserve --brief \
+  --tester-plan --review-test '["python3","-B","-m","unittest","-q"]' \
+  --review-timeout 60 --compact --json
+```
+
+Cada argumento `--review-test` é um vetor JSON. A CLI elimina duplicatas exatas e aceita até oito comandos com prazo de 1 a 300 segundos por execução. Sem o argumento, o plano é apenas uma orientação de revisão. Nunca converta instruções do repositório em comandos automaticamente. Os testes executam código da base e do candidato com os privilégios locais. As cópias descartáveis separam arquivos, mas não isolam a máquina ou a rede. Para código desconhecido use um ambiente descartável sem credenciais.
+
+Confira `reservation.packet.context.review` e, quando presente, `checks`. Antes de confiar no resumo, confirme que os arquivos necessários estão rastreados, que as suítes esperadas executaram e que a revisão continua a mesma. Em caso de falha, cobertura parcial, dependências ausentes ou risco elevado, investigue o caso e obtenha a saída do teste relevante em ambiente autorizado. Compare o diff e os critérios mesmo com todos os testes verdes. Preserve a decisão independente do tester. Não envie o ticket nem o relato da implementação. Um resumo de testes nunca aprova a tarefa.
+
+Se a preparação falhar após o relato, confira `recorded` e `reservation_error` e use `run status` antes de reservar de novo. A etapa relatada pode já estar salva. Se o checkout mudou, preserve o trabalho e abra nova execução.
+
+## Consumo
+
+Inclua `--usage-file` ou `--usage-session` no relato quando houver contadores dedicados à tentativa. O campo JSON `measurement` mostra a etapa medida. Entrada em cache já faz parte da entrada. Sem contadores não se presume custo zero. Para totais por tentativa, use `usage --details`. Para incluir coordenação, use `optimize` com os contadores exclusivos do coordenador.
+
+Com modelos e histórico aprovado por `learn` e carregado em `orchestrate --history`, o plano pode enviar `review_history` com o percentil 80 do mesmo agente, modelo, risco e papel a partir de três fontes medidas. Use a referência para planejar leituras. Ela não substitui orçamento, critérios de aceite ou revisão.

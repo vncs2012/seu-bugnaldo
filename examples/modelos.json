@@ -1,0 +1,8 @@
+{
+  "token_budget": 4000,
+  "models": [
+    {"id": "exemplo-leve", "tier": 1, "reserve": 500, "rates": ["1", "0.1", "3"]},
+    {"id": "exemplo-medio", "tier": 2, "reserve": 1000, "rates": ["2", "1", "10"]},
+    {"id": "exemplo-forte", "tier": 3, "reserve": 1500, "rates": ["4", "2", "20"]}
+  ]
+}
