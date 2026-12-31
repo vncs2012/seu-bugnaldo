@@ -73,6 +73,28 @@ class CliTests(unittest.TestCase):
         self.cli("team", "revert", "--dest", self.dest)
         self.assertFalse(any(x.is_file() for x in self.dest.rglob("*")))
 
+    def test_compact_interview_previews_then_saves_confirmed_fields_together(self):
+        start = self.cli("init", "--strategy", "guided", "--compact")
+        self.assertTrue(start["preview"]["provisional"])
+        self.assertEqual(len(start["preview"]["roles"]), 4)
+        self.assertIn("observed", start)
+        self.assertFalse(self.team.exists())
+        result = self.cli(
+            "init", "--strategy", "guided", "--compact", "--set", "business=Loja",
+            "--set", "rules=Conferir estoque", "--set", "knowledge=docs/pedidos.md",
+            "--set", "readers=dev,qa", "--set", "reuse=complete", "--set", "mode=balanced",
+            "--set", "required=-", "--out", self.team,
+        )
+        self.assertTrue(result["saved_team"])
+        self.assertIsNone(result["next"])
+        self.assertTrue(self.team.is_file())
+        self.assertFalse(self.draft.exists())
+
+    def test_worker_brief_requires_explicit_compact_reservation(self):
+        result = self.cli("orchestrate", *self.task, "--state", self.root / "state.json",
+                          "--worker-brief", error=True)
+        self.assertIn("--reserve", result["error"])
+
     def test_guided_pause_resume_known_backend_and_notes(self):
         existing = self.agent("backend")
         identity = existing.read_bytes()

@@ -498,3 +498,25 @@ def manage_skill(action: str, base: Path, *, personal: bool = False, dry_run: bo
                 raise
             _prune(root, retired)
         return {**result, "status": status, "files": plan["files"]}
+
+
+def current_skill_paths(repo: Path) -> set[bytes]:
+    """Reconheça apenas a instalação local integral e idêntica ao pacote em execução."""
+    try:
+        with _directory(repo.resolve(strict=True) / ".agents") as root:
+            if root is None:
+                return set()
+            _check_directory(root)
+            owner, files, _ = _manifest(_read(root, _SKILL_MANIFEST))
+            if owner != _SKILL_OWNER:
+                return set()
+            desired = _skill_files(_SKILL_OWNER)
+            if files.keys() != desired.keys():
+                return set()
+            changes, *_ = _plan(root, owner, desired, manifest=_SKILL_MANIFEST)
+            if any(item.before != item.after for item in changes):
+                return set()
+            return {f".agents/{name}".encode() for name in (*desired, _SKILL_MANIFEST)}
+    except (ValueError, OSError):
+        # Falta de prova mantém todos os arquivos no plano de revisão.
+        return set()

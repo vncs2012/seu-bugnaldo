@@ -61,6 +61,7 @@ def add_parser(actions, command):
         p.add_argument("--since", help="commit base completo já conhecido pelo destinatário de --file")
         p.add_argument("--known-sources", help="identificador das fontes já conhecidas pela mesma instância")
         p.add_argument("--compact", action="store_true", help="resposta JSON sem diagnóstico detalhado")
+        p.add_argument("--worker-brief", action="store_true", help="reduzir o pacote de uma reserva genérica")
 
 
 def _prepare(a, repo, state, reservation):

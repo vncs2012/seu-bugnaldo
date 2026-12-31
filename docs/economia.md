@@ -61,3 +61,19 @@ O diagnóstico separa o coordenador dos agentes, mostra cobertura, cache, bytes 
 ```
 
 Use de 2 a 500 pares com IDs únicos e os mesmos critérios de aceite. Registre falhas separadamente. A CLI recusa pares reprovados e confia nas declarações do arquivo. Alterne a ordem, use sessões novas e mantenha versão, permissões e ferramentas comparáveis. Conte chamadas pelo avanço dos contadores cumulativos quando o cliente os fornecer por interação. Os totais representam entrada mais saída. `saved_pct` compara as somas, `median_saved` usa diferenças absolutas por par e `wins` conta reduções estritas. Um denominador zero produz percentual nulo. Menos tokens em cache pode refletir menos chamadas. Verifique também a entrada sem cache e a saída antes de estimar custos.
+
+## Entrevista e tarefa individual
+
+Uma chamada de `init --strategy guided --compact --json` sem respostas nem rascunho mostra a inspeção e os papéis provisórios em `preview`. Confirme regras, leitores, origem dos perfis e disponibilidade. Se a pessoa já respondeu a várias perguntas, use vários `--set` na mesma chamada. Por exemplo, com autorização para salvar uma proposta nova e com a nota sanitizada já confirmada, execute
+
+```sh
+bugnaldo init --repo "$REPO" --strategy guided --compact --json \
+  --set 'business=Loja' --set 'rules=Repor estoque só após baixa' \
+  --set 'knowledge=docs/pedidos.md' --set 'readers=dev,qa' \
+  --set 'reuse=complete' --set 'mode=balanced' --set 'required=-' \
+  --out "$EQUIPE"
+```
+
+Se faltar informação, confira `next` e use o [rascunho da entrevista](guia.md). Confirme `saved_team` e apresente a proposta antes da execução. Para a próxima tarefa no mesmo checkout use a equipe aprovada com outro arquivo de estado.
+
+Em `orchestrate` e `advance`, acrescente `--worker-brief` a `--reserve --brief --compact --json` para reduzir o pacote da instância genérica. A opção reaproveita a projeção da fila sem precisar criar uma fila. Envie só `reservation.packet` com a pasta e os limites de acesso. Campos repetidos de papel e acesso ficam no nível superior. As métricas do estado continuam descrevendo o pacote antes da projeção. Meça tokens no cliente. O fluxo sem a nova opção mantém o pacote habitual.

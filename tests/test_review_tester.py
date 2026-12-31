@@ -19,7 +19,7 @@ class AdaptiveTesterTests(BatchFixture):
         ]
     )
 
-    def _tester_context(self, *args):
+    def _tester_context(self, *args, change=None, code=0):
         state = self.lab / "run.json"
         first = self.cli(
             "orchestrate",
@@ -40,6 +40,8 @@ class AdaptiveTesterTests(BatchFixture):
             "--allow-edit",
         )
         (self.repo / "a.py").write_text("saldo = 2\n")
+        if change:
+            change()
         result = self.cli(
             "advance",
             "--team",
@@ -60,7 +62,10 @@ class AdaptiveTesterTests(BatchFixture):
             "--brief",
             "--compact",
             *args,
+            code=code,
         )
+        if code:
+            return result
         return result["reservation"]["packet"]["context"]
 
     def test_compact_plan_says_to_reuse_a_passed_comparison(self):
@@ -95,3 +100,54 @@ class AdaptiveTesterTests(BatchFixture):
         self.assertEqual(review["signal"]["action"], "investigate")
         self.assertIn("uncovered_changes", review["signal"]["reasons"])
         self.assertNotIn("b.py", json.dumps(review))
+
+    def test_project_skill_does_not_inflate_a_single_task(self):
+        self.cli("install", "--project")
+        context = self._tester_context("--tester-plan", "--review-test", self.review_test, "--worker-brief")
+        review = context["review"]
+        self.assertEqual(review["complexity"]["changed_files"], 1)
+        self.assertEqual(review["complexity"]["unknown_files"], 0)
+        self.assertTrue(review["reuse"])
+        self.assertEqual(review["diff_check"], "passed")
+        self.assertEqual((review["base_failed"], review["candidate_passed"]), (1, 1))
+        self.assertNotIn("checks", context)
+        self.assertNotIn("notas.md", json.dumps(context))
+        self.assertIn("Saldo igual a 2", context["acceptance"])
+
+    def test_unowned_neighbor_stays_private_and_blocks_reuse(self):
+        self.cli("install", "--project")
+        (self.repo / ".agents/skills/seu-bugnaldo-publico/extra.md").write_text("local")
+        context = self._tester_context("--tester-plan", "--review-test", self.review_test, "--worker-brief")
+        self.assertEqual(context["review"]["scope_gaps"], 1)
+        self.assertTrue(context["review"]["rerun_checks"])
+        self.assertIn("checks", context)
+        self.assertNotIn("extra.md", json.dumps(context))
+
+    def test_modified_skill_is_not_an_installation_baseline(self):
+        self.cli("install", "--project")
+        (self.repo / ".agents/skills/seu-bugnaldo-publico/SKILL.md").write_text("alterado")
+        context = self._tester_context("--tester-plan", "--review-test", self.review_test)
+        self.assertGreater(context["review"]["scope_gaps"], 0)
+        self.assertTrue(context["review"]["rerun_checks"])
+
+    def test_skill_change_during_task_is_stale(self):
+        self.cli("install", "--project")
+        skill = self.repo / ".agents/skills/seu-bugnaldo-publico/SKILL.md"
+        result = self._tester_context(change=lambda: skill.write_text("mudança"), code=2)
+        self.assertIn("fora do escopo", result["error"])
+
+    def test_staged_skill_is_still_a_tracked_change(self):
+        self.cli("install", "--project")
+        self.git("add", ".agents")
+        context = self._tester_context("--tester-plan", "--review-test", self.review_test)
+        self.assertGreater(context["review"]["scope_gaps"], 0)
+        self.assertTrue(context["review"]["rerun_checks"])
+
+    def test_whitespace_problem_keeps_full_evidence(self):
+        context = self._tester_context(
+            "--tester-plan", "--review-test", self.review_test, "--worker-brief",
+            change=lambda: (self.repo / "a.py").write_text("saldo = 2  \n"),
+        )
+        self.assertEqual(context["checks"]["status"], "passed")
+        self.assertEqual(context["review"]["diff_check"], "failed")
+        self.assertTrue(context["review"]["rerun_checks"])

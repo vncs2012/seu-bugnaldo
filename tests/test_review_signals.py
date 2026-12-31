@@ -40,6 +40,14 @@ def plan(**updates):
 
 
 class ReviewSignalsTests(unittest.TestCase):
+    def test_unchanged_skips_are_not_complete_evidence(self):
+        checks = report()
+        for side in ("base", "candidate"):
+            checks[side]["counts"].update(passed=9, skipped=1)
+        result = signals(checks, plan(), "balanced")
+        self.assertFalse(result["reuse"])
+        self.assertIn("checks_skipped", result["reasons"])
+
     def test_clean_evidence_respects_mode_and_allows_reuse(self):
         result = signals(report(), plan(), "economic")
         self.assertEqual(result, {"depth": "focused", "reuse": True, "reasons": [], "action": "review"})

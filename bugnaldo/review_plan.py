@@ -99,7 +99,9 @@ def _complexity(file_count: int, added: int, removed: int, unknown_count: int) -
     return 0
 
 
-def review_plan(repo: Path, scope: list[str], risk: str, checks: dict | None = None) -> dict:
+def review_plan(
+    repo: Path, scope: list[str], risk: str, checks: dict | None = None, *, project_skill: bool = False
+) -> dict:
     """Build a review plan from all tracked and untracked changes relative to HEAD.
 
     ``checks['status'] == 'passed'`` means the caller already validated a
@@ -114,6 +116,7 @@ def review_plan(repo: Path, scope: list[str], risk: str, checks: dict | None = N
     raw_paths: set[bytes] = set()
     added = removed = 0
     unknown_raw: set[bytes] = set()
+    diff_check = None
 
     try:
         root = Path(repo).expanduser().resolve(strict=True)
@@ -129,8 +132,19 @@ def review_plan(repo: Path, scope: list[str], risk: str, checks: dict | None = N
         )
         untracked_output = _git(root, git, ["ls-files", "--others", "--exclude-standard", "-z"])
         untracked_raw = {item for item in untracked_output.split(b"\0") if item}
+        if project_skill and untracked_raw:
+            from .catalog import current_skill_paths
+
+            # O snapshot já protege alterações externas. Nunca retire um diff rastreado.
+            untracked_raw -= current_skill_paths(root)
         raw_paths = tracked_raw | untracked_raw
         unknown_raw = binary_raw | untracked_raw
+        if checks is not None:
+            # Nunca exponha linhas do diff ou nomes fora do escopo ao destinatário.
+            diff_check = evidence._execute(
+                [*git, "diff", "--no-ext-diff", "--no-textconv", "--check", "HEAD", "--"],
+                root, evidence._GIT_ENV, 10, diff_check=True,
+            )["status"]
     except (OSError, RuntimeError, ValueError, TimeoutExpired, _GitUnavailable):
         failure = "git_diff_unavailable"
 
@@ -160,8 +174,8 @@ def review_plan(repo: Path, scope: list[str], risk: str, checks: dict | None = N
     coverage_complete = (
         failure is None and unresolved == 0 and scope_valid and gaps == 0 and not unknown_count
     )
-    reusable = passed and coverage_complete
-    if not coverage_complete or not passed:
+    reusable = passed and coverage_complete and diff_check == "passed"
+    if not reusable:
         effective_level = 2
 
     recommendations = ["review_every_changed_path", "request_only_relevant_excerpts_if_needed"]
@@ -191,6 +205,8 @@ def review_plan(repo: Path, scope: list[str], risk: str, checks: dict | None = N
         "request_excerpts_on_demand": True,
         "recommendations": recommendations,
     }
+    if diff_check is not None:
+        result["diff_check"] = diff_check
     if not risk_valid:
         result["risk_input_valid"] = False
     if not scope_valid:

@@ -6,17 +6,20 @@
 
 <p align="center"><strong>Português</strong> · <a href="README.en.md" lang="en">English</a></p>
 
-<p align="center"><strong>Monte um time de agentes no Codex e saiba qual versão passou nos testes.</strong></p>
+<p align="center"><strong>Orquestre agentes no Codex, controle o uso de tokens e saiba qual revisão passou nos testes.</strong></p>
 
 <p align="center">
   <a href="#comece-aqui">Comece aqui</a> ·
+  <a href="#controle-de-tokens">Controle de tokens</a> ·
   <a href="#demonstração">Demonstração</a> ·
   <a href="#guias">Guias</a> ·
   <a href="docs/guia.md">Guia da CLI</a> ·
   <a href="LICENSE">Apache 2.0</a>
 </p>
 
-O **Seu Bugnaldo** combina uma skill do Codex com uma CLI em Python. O Codex conversa com você e delega o trabalho. A CLI seleciona trechos das notas autorizadas para cada papel, organiza a fila e avisa quando uma edição invalida os testes anteriores.
+O **Seu Bugnaldo** combina uma skill do Codex com uma CLI em Python. Você define as regras do projeto e quem pode consultar cada documento. O Codex monta o time e delega o trabalho. O Python prepara o contexto de cada agente, registra os resultados e detecta mudanças que invalidam os testes.
+
+A ideia é **evitar gastar tokens com trabalho repetido**. Por exemplo, o tester pode revisar a correção de estoque com os resultados da suíte em mãos. Se o código mudar, o Bugnaldo sinaliza que aquela prova perdeu a validade.
 
 ![Simulação no terminal. O Bugnaldo pergunta sobre o estoque, propõe quatro papéis e o Codex delega a correção ao dev e os dois testes ao tester.](assets/bugnaldo-pt.gif)
 
@@ -70,6 +73,40 @@ Escolha um escopo para evitar duplicatas. Para o perfil pessoal, use `--global` 
 
 </details>
 
+## Controle de tokens
+
+Antes de delegar, peça um plano no Codex. Adapte o exemplo ao seu projeto.
+
+```text
+$seu-bugnaldo Use a equipe aprovada. Planeje a correção do cancelamento
+em estoque.py. Só reponha estoque se já houve baixa.
+Mostre quem precisa participar, quais notas cada papel pode consultar
+e quais testes precisamos executar. Aguarde minha aprovação para editar.
+```
+
+| Onde há trabalho repetido | Como o Bugnaldo ajuda |
+| --- | --- |
+| Reenviar documentos inteiros | [`--auto-context`](docs/otimizacao.md) compara as notas autorizadas com trechos relevantes e mostra o tamanho em bytes. |
+| Repetir instruções ao delegar | [`--worker-brief`](docs/economia.md#entrevista-e-tarefa-individual) encurta a mensagem de uma tarefa individual e mantém escopo, critérios e alertas. |
+| Rodar a mesma suíte sem mudança no código | O [tester independente](docs/tester.md) pode reaproveitar uma comparação válida da mesma revisão. Ele ainda examina o diff e os critérios de aceite. |
+| Convocar o time inteiro para uma correção pequena | [`--mode auto`](docs/modos.md) considera risco, escopo e papéis obrigatórios. Você também pode definir um [orçamento por tarefa](docs/previsao.md). |
+
+**Como saber se houve economia?** Compare tarefas equivalentes, incluindo o orquestrador, agentes e retrabalho. Uma mensagem menor pode custar menos em uma etapa e a coordenação pode consumir mais no conjunto. [Como medir o fluxo completo](docs/economia.md#medir-no-cliente) · [Como interpretar custos e medições incompletas](docs/consumo.md)
+
+<details>
+<summary><strong>Resultados do exemplo de estoque com o Codex</strong></summary>
+
+Em cinco pares por cenário, o Codex com e sem Bugnaldo delegou a um desenvolvedor e a um tester independentes. As 20 execuções produziram o mesmo diff e passaram pelos mesmos testes. O Bugnaldo reaproveitou a comparação de testes nas dez tarefas, mas consumiu mais tokens em média.
+
+| Média de entrada sem cache + saída | Codex puro | Com Bugnaldo |
+| --- | ---: | ---: |
+| Primeiro uso, com entrevista e montagem do time | 46.615 | 58.730 |
+| Uso recorrente, com a equipe salva em uma nova conversa | 37.279 | 45.334 |
+
+Medição local com Codex CLI 0.180.0 e GPT-6.3 Astra Medium. Inclui as revisões automáticas de permissões do cliente. O cache do provedor variou. Uma tentativa interrompida antes da delegação ficou fora dos pares completos e consumiu mais 18.267 tokens nessa métrica. O teste cobre uma correção pequena e repetida. Esses contadores não indicam o valor cobrado.
+
+</details>
+
 ## Demonstração
 
 > Um cliente cancelou um pedido de três unidades. O sistema devolveu os itens ao estoque, mas a loja ainda não tinha dado baixa. Como evitar que o saldo suba de quatro para sete?
@@ -89,6 +126,8 @@ Saldo com e sem baixa · antes [7 7] · depois [7 4]
 Etapas da mesma revisão · dev → tester
 Alteração posterior detectada · relatos anteriores invalidados.
 ```
+
+Para conferir o efeito da compactação, procure a linha `Mesmo turno`. Ela compara a resposta completa da entrevista com a versão compacta em **bytes de JSON**. Para medir a economia de tokens, use os contadores do Codex para a tarefa inteira.
 
 **O que mudou?** Se a loja já tinha dado baixa, o saldo volta a sete. Se não, fica em quatro. Depois dos testes, o exemplo edita o arquivo de novo. O Bugnaldo detecta a mudança e invalida os relatos da revisão anterior.
 
@@ -187,7 +226,7 @@ A busca local retorna o parágrafo que contém a regra. A expressão não amplia
 | --- | --- |
 | Há várias tarefas independentes | [`coordinate --prepare`](docs/coordenacao.md#preparar-no-python-antes-de-iniciar-o-coordenador) confere revisões e vagas. Só inicie o coordenador se `ready` for verdadeiro. |
 | O cliente pode enviar a fila na primeira mensagem | [`--first-message`](docs/coordenacao.md#enviar-a-fila-na-primeira-mensagem) prepara o guia e a fila. [`--reports`](docs/coordenacao.md#registrar-resultados-por-recibo) registra os resultados com recibos locais. |
-| Um agente precisa de uma missão curta | [`--worker-briefs`](docs/coordenacao.md#delegar-com-mensagens-menores) gera uma versão compacta por delegação. O pacote completo fica disponível para consulta. |
+| Vários agentes precisam de instruções curtas na fila | [`--worker-briefs`](docs/coordenacao.md#delegar-com-mensagens-menores) gera uma versão compacta por delegação. O pacote completo fica disponível para consulta. |
 | A mudança é simples e de baixo risco | [`--direct`](docs/coordenacao.md#execução-econômica-pelo-coordenador) permite ao coordenador editar e testar quando o escopo está autorizado e o plano permite. |
 | Já existem evidências de testes | O [tester](docs/tester.md) pode reutilizar comparações válidas da mesma revisão. [`--reuse-qa`](docs/coordenacao.md#retomar-o-qa) permite retomar a sessão de QA e [`--adaptive-qa`](docs/coordenacao.md#qa-adaptativo-opcional) aceita testes funcionais em casos elegíveis. |
 
@@ -205,10 +244,6 @@ O cliente decide quando delegar e confere a entrega. Em cada delegação ou reto
 | Ajustar o fluxo ao risco | [Modos de execução](docs/modos.md) · [Validação técnica](docs/tester.md) |
 | Dividir tarefas e detectar conflitos | [Worktrees e lotes](docs/lotes.md) · [Exemplo em Python](examples/paralelo.py) |
 | Testar mudanças juntas e revisar um patch | [Integração e retrabalho](docs/integracao.md) · [Entrega assistida](docs/entrega.md) |
-
-### Consumo de tokens
-
-Mensagens menores podem reduzir o contexto de uma etapa. Para avaliar a tarefa inteira, conte também a coordenação, o QA e as novas tentativas. [Como medir chamadas e cache](docs/economia.md) · [Como interpretar custos](docs/consumo.md)
 
 ### Desenvolvimento
 

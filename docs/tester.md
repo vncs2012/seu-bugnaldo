@@ -23,3 +23,11 @@ Se a preparação falhar após o relato, confira `recorded` e `reservation_error
 Inclua `--usage-file` ou `--usage-session` no relato quando houver contadores dedicados à tentativa. O campo JSON `measurement` mostra a etapa medida. Entrada em cache já faz parte da entrada. Sem contadores não se presume custo zero. Para totais por tentativa, use `usage --details`. Para incluir coordenação, use `optimize` com os contadores exclusivos do coordenador.
 
 Com modelos e histórico aprovado por `learn` e carregado em `orchestrate --history`, o plano pode enviar `review_history` com o percentil 80 do mesmo agente, modelo, risco e papel a partir de três fontes medidas. Use a referência para planejar leituras. Ela não substitui orçamento, critérios de aceite ou revisão.
+
+## Instalação local e escopo
+
+No início da execução, o Python identifica se a skill local corresponde ao manifesto e ao pacote instalado. Na revisão, confere novamente a instalação. Só esses arquivos não rastreados podem sair da contagem de mudanças. O snapshot continua protegendo a árvore fora do escopo. Uma edição externa durante a tarefa invalida a revisão. Mudanças rastreadas, arquivos adicionais e instalações divergentes continuam visíveis na análise. Estados antigos sem registro da instalação mantêm a análise conservadora.
+
+Com a comparação de testes, `review.diff_check` indica o resultado de `git diff --check HEAD` sem expor linhas do projeto. Falha nessa checagem impede o reuso. No modo adaptativo, testes pulados também impedem o reuso mesmo quando a quantidade permaneceu igual. A checagem de formatação não avalia o comportamento do código.
+
+Com `--worker-brief`, uma comparação completa de falha corrigida pode virar `review.reuse=true`, com a quantidade de comandos corrigidos, falhas da base, aprovações do candidato e testes pulados. O tester ainda confere o diff e os critérios. Anomalias mantêm os dados da comparação para investigação. A opção não ativa testes por conta própria.

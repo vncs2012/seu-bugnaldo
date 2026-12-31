@@ -68,7 +68,9 @@ def prepare(a, repo, state, packet):
     context = packet["context"]
     if hint := guidance(state, packet, a.review_risk):
         context["review_history"] = hint
-    context["review"] = review_plan(repo, packet["scope"], a.review_risk, checks)
+    context["review"] = review_plan(
+        repo, packet["scope"], a.review_risk, checks, project_skill=state.get("project_skill") is True
+    )
     if getattr(a, "execution_mode", None):
         from .review_signals import signals
 

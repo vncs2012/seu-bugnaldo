@@ -288,6 +288,8 @@ def run(a):
             from . import tester
 
             tester.validate(a)
+        if a.worker_brief and not (a.reserve and a.brief and a.compact and a.json):
+            raise ValueError("Use --worker-brief com --reserve --brief --compact --json.")
         return coordination.run(a, repo, home, _load)
     if a.command == "run":
         from . import run_cli
@@ -503,6 +505,14 @@ def _compact(data):
     question = (result.get("next") or {}).get("key")
     if question == "business":
         result["observed"] = data["observed"]
+        # Uma única inspeção para o diagnóstico e a composição provisória.
+        result["preview"] = {
+            "provisional": True,
+            "roles": [
+                {key: role[key] for key in ("id", "agent", "origin", "source", "available")}
+                for role in data["preview"]["roles"]
+            ],
+        }
     if question in ("rules", "knowledge", "mode"):
         result["inferred"] = data["inferred"]
     if question in ("reuse", "bindings"):
@@ -531,6 +541,12 @@ def main(argv=None):
                 data = dict(data, team={k: v for k, v in data["team"].items() if k != "vocabulary"})
             if getattr(a, "compact", False):
                 data = {"usage": usage.compact, "evidence": evidence.compact}.get(a.command, _compact)(data)
+            if getattr(a, "worker_brief", False) and data.get("reservation"):
+                from .worker_brief import project
+
+                reservation = data["reservation"]
+                packet = reservation["packet"]
+                reservation["packet"] = {"id": packet["id"], "agent": packet["agent"], **project(packet)}
             print(
                 json.dumps(
                     {"schema": 1, "command": a.command, **data}, ensure_ascii=False, separators=(",", ":")

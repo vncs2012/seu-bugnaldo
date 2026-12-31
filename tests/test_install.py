@@ -57,7 +57,9 @@ class InstallTests(unittest.TestCase):
         self.assertTrue(self.skill.is_file())
 
     def test_unowned_and_edited_files_are_protected(self):
-        self.target.mkdir(parents=True)
+        # Evite que umask 0002 bloqueie o teste antes de verificar a autoria.
+        for folder in (self.repo / ".agents", self.target.parent, self.target):
+            folder.mkdir(mode=0o700)
         self.skill.write_text("local")
         for cmd in ("install", "update", "uninstall"):
             self.call(cmd, error=True)

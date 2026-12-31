@@ -99,6 +99,8 @@ def signals(checks: dict | None, review: dict | None, mode: str) -> dict:
                 or (counts["total"] != counts["passed"] + counts["failed"] + counts["skipped"])
             ):
                 add("check_evidence_incomplete")
+            elif counts["skipped"]:
+                add("checks_skipped")
             elif side is candidate and (counts["failed"] or not counts["passed"]):
                 add("candidate_inconclusive")
 

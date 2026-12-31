@@ -72,7 +72,10 @@ def _contract(team, request, plan, forecast):
 def start(repo, team, request):
     request["scope"] = validate_scope(repo, request["scope"])
     plan = _plan(team, request)
+    from .catalog import current_skill_paths
+
     prediction = policy.preview(request.get("policy"), plan).get("forecast")
+    installed = current_skill_paths(repo)
     return {
         **({"forecast": prediction} if prediction else {}),
         "type": "bugnaldo-run-v1",
@@ -80,6 +83,7 @@ def start(repo, team, request):
         "request": request,
         "contract": _contract(team, request, plan, prediction),
         "snapshot": snapshot(repo, request["scope"]),
+        **({"project_skill": True} if installed else {}),
         "steps": {key: {"status": "pending"} for key in schedule(plan)},
         "history": [],
     }

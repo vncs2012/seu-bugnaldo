@@ -46,7 +46,8 @@ def _evidence(context, scope):
         and review.get("review_paths") == scope and scope
         and review.get("complexity", {}).get("unknown_files") == 0
         and review.get("recommendations") == ["reuse_passed_comparison_without_rerunning_checks"]
-        and set(review) == {"signal", "depth", "checks_reusable", "rerun_checks", "coverage_complete",
+        and review.get("diff_check", "passed") == "passed"
+        and set(review) - {"diff_check"} == {"signal", "depth", "checks_reusable", "rerun_checks", "coverage_complete",
                             "scope_gaps", "review_paths", "complexity", "recommendations"}
         and set(signal) == {"action", "depth", "reuse", "reasons"}
         and context.get("functional", {}).get("status", "covered") == "covered"
@@ -61,6 +62,7 @@ def _evidence(context, scope):
         "complexity": review["complexity"],
         "scope_complete": True,
         "reuse": True,
+        **({"diff_check": review["diff_check"]} if "diff_check" in review else {}),
         "fixed_commands": len(checks["candidate"]["commands"]),
         "base_failed": checks["base"]["counts"]["failed"],
         "candidate_passed": checks["candidate"]["counts"]["passed"],
