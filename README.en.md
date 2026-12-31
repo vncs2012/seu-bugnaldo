@@ -1,40 +1,61 @@
 <p align="center">
-  <img src="assets/seu-bugnaldo.png" width="240" alt="Seu Bugnaldo in an orange cap, giving a thumbs-up behind a laptop">
+  <img src="assets/seu-bugnaldo.png" width="152" alt="Seu Bugnaldo in an orange cap, giving a thumbs-up behind a laptop">
 </p>
 
 <h1 align="center">Seu Bugnaldo</h1>
 
 <p align="center"><a href="README.md" lang="pt-BR">Português</a> · <strong>English</strong></p>
 
-<p align="center">Build a team of development agents for your project and coordinate their work in Codex.</p>
+<p align="center"><strong>Build a team of agents in Codex and see exactly which revision passed the tests.</strong></p>
 
 <p align="center">
-  <strong>1.0.0</strong> · <a href="LICENSE">Apache 2.0</a> · Python 3.11+ · Linux ·
+  <a href="#quickstart">Quickstart</a> ·
+  <a href="#demo">Demo</a> ·
+  <a href="#guides">Guides</a> ·
   <a href="docs/guia.md">CLI guide</a> ·
-  <a href="docs/orquestracao.md">Using Codex</a> ·
-  <a href="examples/">Examples</a>
+  <a href="LICENSE">Apache 2.0</a>
 </p>
 
-> “When a customer cancels an order, the store adds the items back to inventory even if it never deducted them. Fix this and test both cases.”
+**Seu Bugnaldo** pairs a Codex skill with a Python CLI. Codex interviews you and delegates the work. The CLI selects excerpts from the notes each role may read, queues tasks and flags edits that invalidate earlier test results.
 
-**Codex** interprets the request, delegates work and evaluates the evidence. **Bugnaldo** is a Python command-line tool that prepares context for each agent, tracks dependencies and records which revision was tested. If the code changes after validation, Bugnaldo flags results that need another look.
+![Simulated terminal session. Bugnaldo asks about inventory, proposes four roles and Codex assigns the fix to the developer and both checks to the tester.](assets/bugnaldo-en.gif)
 
-Reuse your existing agents, add missing roles and choose which project notes each role can read. The CLI runs without a background service, MCP or ECC. The CLI prompts, sample project and detailed guides are in Portuguese. This walkthrough includes the answers you need for the example.
+*Simulated Codex conversation. [Run the local example without AI](#demo).*
 
-## Install the skill in Codex
+## Quickstart
 
-On Linux with [uv](https://docs.astral.sh/uv/), Git and Python 3.11+, open the root of **the project where you want to use Bugnaldo**. If you already installed the CLI from a clone, run only the second command.
+Start in the root of your project on Linux with Python 3.11+, Git, [uv](https://docs.astral.sh/uv/) and Codex. The first command installs the CLI. The second adds the skill to this project only.
 
 ```sh
 uv tool install --link-mode copy git+https://github.com/vncs2012/seu-bugnaldo.git
 bugnaldo install
 ```
 
-Keep `bugnaldo` on the `PATH` available to Codex. If the shell cannot find the CLI, follow uv’s instructions to add its executable directory to your `PATH` and reopen your terminal.
+Open the same project in Codex and send this prompt.
 
-In Codex, type **`$seu-bugnaldo`** and ask “Explore this project and help me build my team.” Restart the client if the skill does not appear. The installer copies the skill and its guides to `.agents/skills/seu-bugnaldo-publico/`. Git can see these files, so review them before committing. Existing agents and Codex settings stay untouched.
+```text
+$seu-bugnaldo Explore this project and reuse the agents I already have.
+Ask which rules and documents each role may consult.
+Show me the proposed team before changing any files.
+```
 
-If you installed the previous version, refresh the CLI and run `bugnaldo update` in the project or `bugnaldo update --global` for your user. The original directory is reused to avoid creating a second copy.
+**What to expect** · The interview helps identify missing roles. Review the proposal and choose which sources each agent can use. Installing the skill leaves existing agents untouched.
+
+Prefer to try it without installing anything? [Run the local demo](#demo). The CLI, sample project and detailed guides are in Portuguese.
+
+<details>
+<summary><strong>Global installation, updates and removal</strong></summary>
+
+Run `bugnaldo doctor --project` to check the installation. If your shell cannot find `bugnaldo`, add the uv executable directory to the `PATH` used by Codex. Restart the client if the skill still does not appear.
+
+The directory `.agents/skills/seu-bugnaldo-publico/` keeps its original name for compatibility. Invoke the skill with `$seu-bugnaldo`. Review the files before committing them to Git.
+
+If you used uv to install from GitHub, refresh both parts from the project root.
+
+```sh
+uv tool install --reinstall --link-mode copy git+https://github.com/vncs2012/seu-bugnaldo.git
+bugnaldo update
+```
 
 | Goal | Command |
 | --- | --- |
@@ -47,9 +68,13 @@ If you installed the previous version, refresh the CLI and run `bugnaldo update`
 
 Choose one scope to avoid duplicates. Use `--global` to check, update or remove a user installation. All write commands support `--dry-run`. The installer refuses collisions, links and manual changes to managed files. `team apply` still targets isolated catalogs only.
 
-## Try the inventory fix without an AI account
+</details>
 
-On Linux, with Git and Python 3.11 or later, run the following commands. The demo uses only the Python standard library.
+## Demo
+
+> A customer cancels an order for three items. The store adds them back even though it never deducted them. How do we keep the stock count from jumping from four to seven?
+
+Run the [cancellation example](examples/orquestracao.py) in a directory of your choice. It simulates the agents and runs real tests in a temporary store. All you need is Git and Python 3.11+ on Linux. No AI account is required.
 
 ```sh
 git clone https://github.com/vncs2012/seu-bugnaldo.git
@@ -57,16 +82,22 @@ cd seu-bugnaldo
 python3 -B examples/orquestracao.py
 ```
 
-The demo simulates the agents and runs real tests in a temporary store. Each case starts with four items in stock and a customer cancelling an order for three.
+Both tests start with four items in stock. The last three lines show the counts before and after the fix, first with a previous deduction, then without one.
 
-| When the order is cancelled | Before the fix | After the fix |
-| --- | ---: | ---: |
-| The store already deducted the three items | 7 | 7 |
-| The store never deducted them | 7 | 4 |
+```text
+Saldo com e sem baixa · antes [7 7] · depois [7 4]
+Etapas da mesma revisão · dev → tester
+Alteração posterior detectada · relatos anteriores invalidados.
+```
 
-The demo then changes the code again to show why the earlier results are no longer sufficient.
+**What changed?** If the store had deducted the items, the count returns to seven. Otherwise it stays at four. The example edits the file again after testing. Bugnaldo detects the change and invalidates the reports for the earlier revision.
 
-## Install the CLI in an isolated environment
+<details>
+<summary><strong>Build the store team in the terminal and teach it the phrase “void sale”</strong></summary>
+
+Continue from the root of the clone created in the demo. The following steps use a temporary team and catalog.
+
+### Install the CLI in an isolated environment
 
 From the root of the clone, use [uv](https://docs.astral.sh/uv/) to install the CLI. Stay in the same terminal for the remaining examples.
 
@@ -84,7 +115,7 @@ To try the CLI without installing it, run `python3 -B -m bugnaldo self-test`.
 
 **Already using 1.0.0?** The package version is unchanged. After updating your clone, reinstall with `uv pip install --reinstall-package seu-bugnaldo --link-mode copy --python .venv/bin/python .`. Then run `bugnaldo install` for the first skill installation or `bugnaldo update` to refresh a managed copy.
 
-## Build your first team
+### Build your first team
 
 Start with the [sample store](examples/store/) and an empty catalog. This plan shows how risk affects the choice of roles before you run any agents.
 
@@ -142,7 +173,10 @@ bugnaldo search --repo "$REPO" --codex-home "$LAB/origem" \
 
 Local search returns the paragraph containing the rule. A phrase cannot grant additional read access. If the note changes, confirm the reference again. Learn how to [add terms during the interview](docs/conhecimento.md#reutilizar-expressões-da-entrevista).
 
-## Run a task
+</details>
+
+<details>
+<summary><strong>How Codex delegates tasks and Python prepares the queue</strong></summary>
 
 - **In a Codex conversation**, the [skill](bugnaldo/skill/SKILL.md) guides the interview and delegation. The client checks profile availability, sends each agent its assignment and reviews the evidence. See [task coordination](docs/coordenacao.md).
 - **In the terminal**, the [Codex CLI adapter](docs/codex-exec.md) can run `codex exec` with explicit permission. It uses your configured account and may consume your quota. The planning commands above work offline.
@@ -159,13 +193,9 @@ Local search returns the paragraph containing the rule. A phrase cannot grant ad
 
 The client decides when to delegate and verifies the result. Confirm the absolute project directory whenever you start or resume an assignment. Keep receipts out of the conversation and share only the packet authorized for that role.
 
-## Measure token usage
+</details>
 
-Bugnaldo selects relevant excerpts for each role and task. Shorter messages can reduce context, but coordination and rework also consume tokens. When comparing against Codex alone, use the same acceptance criteria and include the coordinator, all agents and retries. Check for missing measurements before comparing totals.
-
-See [measuring calls and cache usage](docs/economia.md) and [interpreting token counts and costs](docs/consumo.md). Savings depend on the task.
-
-## Guides and examples
+## Guides
 
 | Goal | Resources |
 | --- | --- |
@@ -176,12 +206,12 @@ See [measuring calls and cache usage](docs/economia.md) and [interpreting token 
 | Split tasks and detect conflicts | [Worktrees and batches](docs/lotes.md) · [Python example](examples/paralelo.py) |
 | Test changes together and review a patch | [Integration and rework](docs/integracao.md) · [Assisted delivery](docs/entrega.md) |
 
+### Token usage
+
+Shorter messages can reduce context for a single step. To measure a whole task, include coordination, QA and retries. [Measuring calls and cache usage](docs/economia.md) · [Interpreting costs](docs/consumo.md)
+
+### Development
+
 Combined tests require Git, Linux with Landlock and a compatible version of `/usr/bin/setpriv`. Run the local test suite with `python3 -B -m unittest discover -q` from the root of the clone. The tests use synthetic projects.
 
-## Project status
-
-Install version **1.0.0** from this repository. MCP Premium is a planned, optional extension intended to be free to install and use. See the [architecture and roadmap](docs/roadmap.md).
-
-## License
-
-[Apache License 2.0](LICENSE).
+[Architecture and roadmap](docs/roadmap.md) · [Examples](examples/) · **1.0.0** · [Apache License 2.0](LICENSE)

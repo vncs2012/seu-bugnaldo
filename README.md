@@ -1,40 +1,61 @@
 <p align="center">
-  <img src="assets/seu-bugnaldo.png" width="240" alt="Seu Bugnaldo de boné laranja, dando um joinha atrás do notebook">
+  <img src="assets/seu-bugnaldo.png" width="152" alt="Seu Bugnaldo de boné laranja, dando um joinha atrás do notebook">
 </p>
 
 <h1 align="center">Seu Bugnaldo</h1>
 
 <p align="center"><strong>Português</strong> · <a href="README.en.md" lang="en">English</a></p>
 
-<p align="center">Monte uma equipe de agentes para o seu projeto e coordene o trabalho pelo Codex.</p>
+<p align="center"><strong>Monte um time de agentes no Codex e saiba qual versão passou nos testes.</strong></p>
 
 <p align="center">
-  <strong>1.0.0</strong> · <a href="LICENSE">Apache 2.0</a> · Python 3.11+ · Linux ·
+  <a href="#comece-aqui">Comece aqui</a> ·
+  <a href="#demonstração">Demonstração</a> ·
+  <a href="#guias">Guias</a> ·
   <a href="docs/guia.md">Guia da CLI</a> ·
-  <a href="docs/orquestracao.md">Uso com o Codex</a> ·
-  <a href="examples/">Exemplos</a>
+  <a href="LICENSE">Apache 2.0</a>
 </p>
 
-> “Quando alguém cancela um pedido, a loja está devolvendo estoque até quando não houve baixa. Corrija isso e teste os dois casos.”
+O **Seu Bugnaldo** combina uma skill do Codex com uma CLI em Python. O Codex conversa com você e delega o trabalho. A CLI seleciona trechos das notas autorizadas para cada papel, organiza a fila e avisa quando uma edição invalida os testes anteriores.
 
-O **Codex** interpreta o pedido, chama os agentes e avalia as evidências. O **Bugnaldo** é uma ferramenta de linha de comando em Python. Ele prepara o contexto de cada agente, controla a ordem das etapas e registra qual revisão foi testada. Se o código mudar depois da validação, o Bugnaldo sinaliza quais resultados perderam a validade.
+![Simulação no terminal. O Bugnaldo pergunta sobre o estoque, propõe quatro papéis e o Codex delega a correção ao dev e os dois testes ao tester.](assets/bugnaldo-pt.gif)
 
-Você pode aproveitar agentes que já usa, criar os papéis que faltam e escolher quem recebe cada nota do projeto. A CLI funciona sem servidor permanente, MCP ou ECC.
+*Simulação da conversa no Codex. [Execute o exemplo local sem IA](#demonstração).*
 
-## Instale a skill no Codex
+## Comece aqui
 
-Com [uv](https://docs.astral.sh/uv/), Git e Python 3.11+ no Linux, abra a raiz do **projeto em que você quer usar o Bugnaldo**. Se já instalou a CLI pelo clone, basta o segundo comando.
+Você precisa de Linux, Python 3.11+, Git, [uv](https://docs.astral.sh/uv/) e Codex. Na raiz do seu projeto, instale a CLI e adicione a skill localmente.
 
 ```sh
 uv tool install --link-mode copy git+https://github.com/vncs2012/seu-bugnaldo.git
 bugnaldo install
 ```
 
-Mantenha `bugnaldo` no `PATH` do Codex. Se o terminal não encontrar a CLI, siga a orientação do uv para adicionar a pasta de executáveis ao `PATH` e reabra o terminal.
+Abra o mesmo projeto no Codex e envie este pedido.
 
-No Codex, digite **`$seu-bugnaldo`** e peça “Conheça este projeto e monte meu time”. Se a skill não aparecer, reinicie o cliente. A instalação copia a skill e seus guias para `.agents/skills/seu-bugnaldo-publico/`. Os arquivos ficam visíveis ao Git. Confira antes de incluí-los em um commit. Os agentes existentes e a configuração do Codex ficam intactos.
+```text
+$seu-bugnaldo Conheça este projeto e aproveite os agentes que já tenho.
+Pergunte quais regras e documentos cada papel pode consultar.
+Mostre o time proposto antes de alterar qualquer arquivo.
+```
 
-Se já instalou a versão anterior, atualize a CLI e execute `bugnaldo update` no projeto ou `bugnaldo update --global` no perfil pessoal. A pasta original é mantida para evitar uma segunda cópia.
+**O que esperar** · A entrevista ajuda a identificar quais papéis faltam. Você pode revisar a proposta e escolher as fontes de cada agente. A instalação da skill preserva os agentes existentes.
+
+Quer experimentar sem instalar nada? [Rode a demonstração local](#demonstração).
+
+<details>
+<summary><strong>Instalação global, atualização e remoção</strong></summary>
+
+Para conferir a instalação, rode `bugnaldo doctor --project`. Se o terminal não encontrar `bugnaldo`, adicione a pasta de executáveis do uv ao `PATH` usado pelo Codex. Se a skill ainda não aparecer, reinicie o cliente.
+
+A pasta `.agents/skills/seu-bugnaldo-publico/` mantém o nome original por compatibilidade. A chamada é `$seu-bugnaldo`. Confira os arquivos antes de incluí-los no Git.
+
+Se instalou a CLI pelo uv a partir do GitHub, atualize as duas partes na raiz do projeto.
+
+```sh
+uv tool install --reinstall --link-mode copy git+https://github.com/vncs2012/seu-bugnaldo.git
+bugnaldo update
+```
 
 | Objetivo | Comando |
 | --- | --- |
@@ -47,9 +68,13 @@ Se já instalou a versão anterior, atualize a CLI e execute `bugnaldo update` n
 
 Escolha um escopo para evitar duplicatas. Para o perfil pessoal, use `--global` também ao conferir, atualizar ou remover. As operações de escrita aceitam `--dry-run`. O instalador recusa colisões, links e alterações manuais nos arquivos gerenciados. `team apply` continua reservado aos catálogos de laboratório.
 
-## Veja a correção de estoque sem usar IA
+</details>
 
-Com Git e Python 3.11 ou superior, execute no Linux. A demonstração usa apenas a biblioteca padrão do Python.
+## Demonstração
+
+> Um cliente cancelou um pedido de três unidades. O sistema devolveu os itens ao estoque, mas a loja ainda não tinha dado baixa. Como evitar que o saldo suba de quatro para sete?
+
+Rode o [exemplo de cancelamento](examples/orquestracao.py) em uma pasta de sua escolha. Ele simula os agentes e executa testes reais em uma loja temporária. Basta ter Git e Python 3.11+ no Linux. Nenhuma conta de IA é necessária.
 
 ```sh
 git clone https://github.com/vncs2012/seu-bugnaldo.git
@@ -57,16 +82,22 @@ cd seu-bugnaldo
 python3 -B examples/orquestracao.py
 ```
 
-O exemplo simula os agentes e executa testes reais em uma loja temporária. Nos dois casos, o saldo no momento do cancelamento é de quatro unidades e o pedido é de três.
+O saldo começa em quatro nos dois testes. A saída final mostra os casos com e sem baixa, nessa ordem.
 
-| Situação | Antes da correção | Depois da correção |
-| --- | ---: | ---: |
-| A loja já tinha descontado as três unidades | 7 | 7 |
-| A loja ainda não tinha descontado nada | 7 | 4 |
+```text
+Saldo com e sem baixa · antes [7 7] · depois [7 4]
+Etapas da mesma revisão · dev → tester
+Alteração posterior detectada · relatos anteriores invalidados.
+```
 
-No fim, o exemplo altera o código outra vez para mostrar por que os resultados anteriores já não bastam.
+**O que mudou?** Se a loja já tinha dado baixa, o saldo volta a sete. Se não, fica em quatro. Depois dos testes, o exemplo edita o arquivo de novo. O Bugnaldo detecta a mudança e invalida os relatos da revisão anterior.
 
-## Instale a CLI em um ambiente separado
+<details>
+<summary><strong>Monte o time da loja no terminal e ensine o termo “desfazer venda”</strong></summary>
+
+Continue na raiz do clone criado na demonstração. Os passos abaixo usam uma equipe e um catálogo temporários.
+
+### Instale a CLI em um ambiente separado
 
 Na raiz do clone, com o [uv](https://docs.astral.sh/uv/) disponível, rode os comandos abaixo. Continue no mesmo terminal para os próximos exemplos.
 
@@ -84,7 +115,7 @@ Para testar sem instalar, use `python3 -B -m bugnaldo self-test`.
 
 **Já usa a 1.0.0?** A versão do pacote continua a mesma. Depois de atualizar o clone, reinstale no ambiente escolhido com `uv pip install --reinstall-package seu-bugnaldo --link-mode copy --python .venv/bin/python .`. Depois use `bugnaldo install` para a primeira instalação da skill ou `bugnaldo update` para atualizar uma cópia gerenciada.
 
-## Monte seu primeiro time
+### Monte seu primeiro time
 
 Use a [loja de exemplo](examples/store/) e um catálogo vazio. O plano abaixo permite ver como o risco da tarefa influencia a equipe antes de executar qualquer agente.
 
@@ -142,12 +173,15 @@ bugnaldo search --repo "$REPO" --codex-home "$LAB/origem" \
 
 A busca local retorna o parágrafo que contém a regra. A expressão não amplia as permissões de leitura. Se a nota mudar, confirme a referência de novo. Veja [como cadastrar termos durante a entrevista](docs/conhecimento.md#reutilizar-expressões-da-entrevista).
 
-## Passe do plano à execução
+</details>
+
+<details>
+<summary><strong>Como o Codex delega tarefas e o Python prepara a fila</strong></summary>
 
 - **Na conversa com o Codex**, a [skill](bugnaldo/skill/SKILL.md) orienta a entrevista e a delegação. O cliente confirma os perfis disponíveis, entrega a cada agente o seu pacote e confere as evidências. Veja [como coordenar uma tarefa](docs/coordenacao.md).
 - **Pelo terminal**, o [adaptador do Codex CLI](docs/codex-exec.md) pode chamar `codex exec` com autorização explícita. Essa execução usa a conta configurada e pode consumir sua cota. Os comandos de planejamento acima funcionam sem conta de IA.
 
-### O que o Python pode adiantar
+### Fila, contexto e QA
 
 | Quando | O que usar |
 | --- | --- |
@@ -159,13 +193,9 @@ A busca local retorna o parágrafo que contém a regra. A expressão não amplia
 
 O cliente decide quando delegar e confere a entrega. Em cada delegação ou retomada, confirme o diretório absoluto do projeto. Guarde os recibos fora da conversa e compartilhe apenas o pacote autorizado para aquele papel.
 
-## Como avaliar o consumo de tokens
+</details>
 
-O Bugnaldo seleciona trechos por tarefa e papel. Uma mensagem menor pode economizar contexto, mas a coordenação e o retrabalho também consomem tokens. Para comparar com o Codex puro, use os mesmos critérios de aceite e inclua o orquestrador, os agentes e as novas tentativas. Confira a cobertura das medições antes de comparar totais.
-
-Consulte [como medir chamadas e cache](docs/economia.md) e [como interpretar tokens e custos](docs/consumo.md). A economia varia conforme a tarefa.
-
-## Guias e exemplos
+## Guias
 
 | Quero… | Por onde começar |
 | --- | --- |
@@ -176,12 +206,12 @@ Consulte [como medir chamadas e cache](docs/economia.md) e [como interpretar tok
 | Dividir tarefas e detectar conflitos | [Worktrees e lotes](docs/lotes.md) · [Exemplo em Python](examples/paralelo.py) |
 | Testar mudanças juntas e revisar um patch | [Integração e retrabalho](docs/integracao.md) · [Entrega assistida](docs/entrega.md) |
 
+### Consumo de tokens
+
+Mensagens menores podem reduzir o contexto de uma etapa. Para avaliar a tarefa inteira, conte também a coordenação, o QA e as novas tentativas. [Como medir chamadas e cache](docs/economia.md) · [Como interpretar custos](docs/consumo.md)
+
+### Desenvolvimento
+
 Os testes combinados exigem Git, Linux com Landlock e uma versão compatível de `/usr/bin/setpriv`. Para rodar a suíte local com projetos fictícios, use `python3 -B -m unittest discover -q` na raiz do clone.
 
-## Estado do projeto
-
-A versão **1.0.0** é instalada a partir deste repositório. O MCP Premium é uma extensão opcional planejada, com instalação e uso gratuitos previstos. Consulte a [arquitetura e os próximos passos](docs/roadmap.md).
-
-## Licença
-
-[Apache License 2.0](LICENSE).
+[Arquitetura e próximos passos](docs/roadmap.md) · [Exemplos](examples/) · **1.0.0** · [Apache License 2.0](LICENSE)
