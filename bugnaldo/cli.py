@@ -35,7 +35,21 @@ def parser():
     from . import coordinate
 
     coordinate.add_parser(actions)
-    command(actions, "doctor", "Verificar instalação e recursos locais")
+    for name, label in (
+        ("doctor", "Verificar instalação e recursos locais"),
+        ("install", "Instalar a skill pública do Codex"),
+        ("update", "Atualizar a skill usando a CLI instalada"),
+        ("uninstall", "Remover a skill gerenciada"),
+    ):
+        cmd = actions.add_parser(name, help=label, description=label, allow_abbrev=False)
+        cmd.add_argument("--json", action="store_true", help="resposta JSON v1")
+        scope = cmd.add_mutually_exclusive_group()
+        scope.add_argument("--project", action="store_true", help="projeto atual (padrão de instalação)")
+        scope.add_argument("--global", dest="personal", action="store_true", help="todos os projetos do usuário")
+        cmd.add_argument("--repo", type=Path, help="raiz do projeto em vez do diretório atual")
+        cmd.add_argument("--codex", action="store_true", help="selecionar o Codex (padrão)")
+        if name != "doctor":
+            cmd.add_argument("--dry-run", action="store_true", help="mostrar alterações sem gravar")
     command(actions, "self-test", "Ensaiar entrevista, equipe, execução e custos em diretório temporário")
     command(actions, "inspect", "Examinar estrutura, tecnologias e testes sugeridos")
     disc = command(actions, "discover", "Listar metadados de agentes, skills, plugins e MCPs")
@@ -223,8 +237,20 @@ def run(a):
         from . import coordinate
 
         return coordinate.run(a, parser(), run)
-    if a.command == "doctor":
-        return {"version": __version__, **discovery.doctor()}
+    if a.command in ("install", "update", "uninstall", "doctor"):
+        from .catalog import manage_skill
+
+        if a.personal and a.repo:
+            raise ValueError("Use --repo apenas para o projeto.")
+        if a.command == "doctor":
+            info = {"version": __version__, **discovery.doctor()}
+            if not (a.project or a.personal or a.repo):
+                return info
+        base = Path.home() if a.personal else a.repo or Path.cwd()
+        report = manage_skill(a.command, base, personal=a.personal, dry_run=getattr(a, "dry_run", False))
+        if a.command == "doctor":
+            return {**info, "installation": report}
+        return report
     if a.command == "self-test":
         from .self_test import check
 
@@ -323,7 +349,18 @@ def _access(value):
     return "edição no escopo" if value == "scoped-edit" else "só leitura"
 
 
+def _installation(data):
+    print("Skill do Codex ·", data["status"], "·", data["destination"])
+    for item in data["files"]:
+        if item["action"] != "unchanged":
+            print(item["action"], item["path"])
+    if not data["dry_run"] and data["status"] in ("installed", "updated", "current"):
+        print("No Codex, use $seu-bugnaldo-publico. Mantenha bugnaldo no PATH.")
+
+
 def human(cmd, data):
+    if cmd in ("install", "update", "uninstall"):
+        return _installation(data)
     if "adaptive" in data:
         print("Modo da tarefa ·", data["adaptive"]["effective"], data["adaptive"]["reason"])
     if "decision" in data:
@@ -349,6 +386,8 @@ def human(cmd, data):
         print("Uso simulado ·", data["tokens"], "tokens · custo estimado", data["estimated_cost"])
         return
     if cmd == "doctor":
+        if "installation" in data:
+            _installation(data["installation"])
         print("Bugnaldo", data["version"])
         print("Python", data["python"])
         for tool, found in data["tools"].items():

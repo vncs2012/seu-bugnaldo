@@ -9,7 +9,7 @@
 <p align="center">Monte uma equipe de agentes para o seu projeto e coordene o trabalho pelo Codex.</p>
 
 <p align="center">
-  <strong>1.0.0</strong> · Python 3.11+ · Linux ·
+  <strong>1.0.0</strong> · <a href="LICENSE">Apache 2.0</a> · Python 3.11+ · Linux ·
   <a href="docs/guia.md">Guia da CLI</a> ·
   <a href="docs/orquestracao.md">Uso com o Codex</a> ·
   <a href="examples/">Exemplos</a>
@@ -20,6 +20,30 @@
 O **Codex** interpreta o pedido, chama os agentes e avalia as evidências. O **Bugnaldo** é uma ferramenta de linha de comando em Python. Ele prepara o contexto de cada agente, controla a ordem das etapas e registra qual revisão foi testada. Se o código mudar depois da validação, o Bugnaldo sinaliza quais resultados perderam a validade.
 
 Você pode aproveitar agentes que já usa, criar os papéis que faltam e escolher quem recebe cada nota do projeto. A CLI funciona sem servidor permanente, MCP ou ECC.
+
+## Instale a skill no Codex
+
+Com [uv](https://docs.astral.sh/uv/), Git e Python 3.11+ no Linux, abra a raiz do **projeto em que você quer usar o Bugnaldo**. Se já instalou a CLI pelo clone, basta o segundo comando.
+
+```sh
+uv tool install --link-mode copy git+https://github.com/vncs2012/seu-bugnaldo.git
+bugnaldo install
+```
+
+Mantenha `bugnaldo` no `PATH` do Codex. Se o terminal não encontrar a CLI, siga a orientação do uv para adicionar a pasta de executáveis ao `PATH` e reabra o terminal.
+
+No Codex, digite **`$seu-bugnaldo-publico`** e peça “Conheça este projeto e monte meu time”. Se a skill não aparecer, reinicie o cliente. A instalação copia a skill e seus guias para `.agents/skills/seu-bugnaldo-publico/`. Os arquivos ficam visíveis ao Git. Confira antes de incluí-los em um commit. Os agentes existentes e a configuração do Codex ficam intactos.
+
+| Objetivo | Comando |
+| --- | --- |
+| Ver a prévia sem gravar | `bugnaldo install --dry-run` |
+| Escolher outro projeto | `bugnaldo install --project --repo /caminho/do/projeto` |
+| Instalar para seu usuário em `~/.agents/skills/` | `bugnaldo install --global` |
+| Conferir os arquivos instalados | `bugnaldo doctor --project` |
+| Sincronizar a skill com a CLI já atualizada | `bugnaldo update` |
+| Remover só a skill gerenciada | `bugnaldo uninstall` |
+
+Escolha um escopo para evitar duplicatas. Para o perfil pessoal, use `--global` também ao conferir, atualizar ou remover. As operações de escrita aceitam `--dry-run`. O instalador recusa colisões, links e alterações manuais nos arquivos gerenciados. `team apply` continua reservado aos catálogos de laboratório.
 
 ## Veja a correção de estoque sem usar IA
 
@@ -56,7 +80,7 @@ O modo de cópia evita que o instalador crie links físicos para os arquivos da 
 
 Para testar sem instalar, use `python3 -B -m bugnaldo self-test`.
 
-**Já usa a 1.0.0?** A versão do pacote continua a mesma. Depois de atualizar o clone, reinstale no ambiente escolhido com `uv pip install --reinstall-package seu-bugnaldo --link-mode copy --python .venv/bin/python .`. A instalação da CLI não atualiza uma skill já copiada. Confira `team preview` antes de usar `team apply` no mesmo catálogo de laboratório.
+**Já usa a 1.0.0?** A versão do pacote continua a mesma. Depois de atualizar o clone, reinstale no ambiente escolhido com `uv pip install --reinstall-package seu-bugnaldo --link-mode copy --python .venv/bin/python .`. Depois use `bugnaldo install` para a primeira instalação da skill ou `bugnaldo update` para atualizar uma cópia gerenciada.
 
 ## Monte seu primeiro time
 
@@ -156,4 +180,6 @@ Os testes combinados exigem Git, Linux com Landlock e uma versão compatível de
 
 A versão **1.0.0** é instalada a partir deste repositório. O MCP Premium é uma extensão opcional planejada, com instalação e uso gratuitos previstos. Consulte a [arquitetura e os próximos passos](docs/roadmap.md).
 
-A licença de distribuição ainda está pendente de definição pelo titular.
+## Licença
+
+[Apache License 2.0](LICENSE).

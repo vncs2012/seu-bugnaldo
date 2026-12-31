@@ -17,6 +17,8 @@ Cada comando aceita `--json` no final para automação. A resposta tem `schema: 
 
 | Entrada | Comportamento |
 | --- | --- |
+| `install`, `update`, `uninstall` | Instalam, sincronizam ou removem apenas a skill do Codex em `.agents/skills/seu-bugnaldo-publico`. Use a raiz do projeto, `--repo CAMINHO` ou `--global` para o usuário. Aceitam `--dry-run` e `--json`. O manifesto local protege mudanças manuais. Use uma pasta própria sem escrita por terceiros. |
+| `doctor --project` ou `doctor --global` | Confere os arquivos gerenciados e informa se a skill está ausente, atual ou com atualização disponível. A disponibilidade na sessão depende do cliente. |
 | `doctor` | Mostra versão, Python, arquivos da skill, Git, Codex e pré-requisitos dos testes combinados. A detecção local não garante autenticação ou execução no ambiente. |
 | `self-test` | Simula uma jornada completa com dados temporários. Confira `simulated` e `checks` no JSON. |
 | `inspect` | Identifica tecnologias, manifestos, documentação, CI e testes sugeridos. |

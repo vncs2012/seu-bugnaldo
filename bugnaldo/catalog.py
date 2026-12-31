@@ -153,6 +153,12 @@ def _desired(team: dict) -> tuple[str, dict[str, bytes]]:
             raise ValueError("Nome de agente incompatível com o projeto e o papel.")
         files[path] = _profile(name, role) + _ownership(project, path)
 
+    files.update(_skill_files(project))
+    return project, files
+
+
+def _skill_files(project: str) -> dict[str, bytes]:
+    files = {}
     source = Path(__file__).resolve().parent / "skill"
     with _directory(source) as source_fd:
         for relative in _SKILL_FILES:
@@ -161,7 +167,7 @@ def _desired(team: dict) -> tuple[str, dict[str, bytes]]:
                 raise ValueError("O pacote está incompleto. Falta um arquivo da skill pública.")
             path = f"{_SKILL_DIRECTORY}/{relative}"
             files[path] = content + b"\n\n" + _ownership(project, path)
-    return project, files
+    return files
 
 
 def _isolated(destination: Path) -> tuple[Path, bool]:
@@ -298,8 +304,8 @@ def _manifest(raw: bytes | None) -> tuple[str | None, dict[str, str], list[str]]
     return project, files, directories
 
 
-def _plan(root: int | None, project: str | None, desired: dict[str, bytes]):
-    old_manifest = _read(root, _MANIFEST)
+def _plan(root: int | None, project: str | None, desired: dict[str, bytes], *, manifest=_MANIFEST):
+    old_manifest = _read(root, manifest)
     old_project, tracked, tracked_directories = _manifest(old_manifest)
     if old_project and project and old_project != project:
         raise ValueError("Este catálogo já pertence a outro projeto.")
@@ -335,7 +341,7 @@ def _plan(root: int | None, project: str | None, desired: dict[str, bytes]):
         }
         new_manifest = (json.dumps(data, sort_keys=True, indent=2) + "\n").encode()
     if old_manifest != new_manifest:
-        changes.append(_Change(_MANIFEST, old_manifest, new_manifest))
+        changes.append(_Change(manifest, old_manifest, new_manifest))
     result = {"project": project or old_project, "files": [item.describe() for item in changes]}
     return changes, result, retired_directories, new_directories
 
@@ -433,3 +439,62 @@ def apply(destination: Path, team: dict) -> dict:
 def revert(destination: Path, project: str) -> dict:
     """Remove os arquivos gerenciados que não sofreram alterações externas."""
     return _run(destination, None, write=True, owner=project)
+
+
+# O catálogo de equipe continua isolado. A instalação ativa só gerencia esta skill.
+_SKILL_MANIFEST = f"{_SKILL_DIRECTORY}/.bugnaldo.json"
+_SKILL_OWNER = _digest(b"seu-bugnaldo-publico/skill/v1")[:12]
+
+
+def manage_skill(action: str, base: Path, *, personal: bool = False, dry_run: bool = False) -> dict:
+    """Instala apenas os arquivos da skill, sem ler nem alterar perfis do Codex."""
+    if action not in ("install", "update", "uninstall", "doctor"):
+        raise ValueError("Operação de instalação inválida.")
+    base = base.expanduser().absolute()
+    if not base.is_dir() or ".." in base.parts or base == Path("/"):
+        raise ValueError("Informe o diretório existente do projeto ou do usuário.")
+    if not personal and base == Path.home():
+        raise ValueError("Para instalar na pasta pessoal, use --global.")
+    dest = base / ".agents"
+    remove = action == "uninstall"
+    write = not dry_run and action != "doctor"
+    desired = {} if remove else _skill_files(_SKILL_OWNER)
+    result = {
+        "scope": "global" if personal else "project",
+        "destination": str(dest / _SKILL_DIRECTORY),
+        "dry_run": not write,
+    }
+    with _directory(dest, create=write and action == "install") as root:
+        if root is not None:
+            _check_directory(root)
+            fcntl.flock(root, fcntl.LOCK_EX if write else fcntl.LOCK_SH)
+        owner, files, _ = _manifest(_read(root, _SKILL_MANIFEST))
+        if owner is None:
+            if _exists(root, _SKILL_DIRECTORY):
+                raise ValueError("A pasta da skill já existe e não é gerenciada pelo instalador.")
+            if action == "update":
+                raise ValueError("Skill ausente. Use bugnaldo install.")
+            if remove or action == "doctor":
+                return {**result, "status": "absent", "files": []}
+        elif owner != _SKILL_OWNER or any(not path.startswith(_SKILL_DIRECTORY + "/") for path in files):
+            raise ValueError("Manifesto incompatível com a skill pública.")
+        changes, plan, retired, created = _plan(
+            root, None if remove else _SKILL_OWNER, desired, manifest=_SKILL_MANIFEST
+        )
+        changed = any(item.before != item.after for item in changes)
+        status = "current"
+        if changed:
+            if remove:
+                status = "removed" if write else "remove"
+            elif owner:
+                status = "updated" if write else "update"
+            else:
+                status = "installed" if write else "install"
+        if write:
+            try:
+                _apply_changes(root, changes)
+            except (OSError, ValueError, KeyboardInterrupt):
+                _prune(root, created)
+                raise
+            _prune(root, retired)
+        return {**result, "status": status, "files": plan["files"]}

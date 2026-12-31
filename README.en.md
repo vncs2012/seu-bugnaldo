@@ -9,7 +9,7 @@
 <p align="center">Build a team of development agents for your project and coordinate their work in Codex.</p>
 
 <p align="center">
-  <strong>1.0.0</strong> · Python 3.11+ · Linux ·
+  <strong>1.0.0</strong> · <a href="LICENSE">Apache 2.0</a> · Python 3.11+ · Linux ·
   <a href="docs/guia.md">CLI guide</a> ·
   <a href="docs/orquestracao.md">Using Codex</a> ·
   <a href="examples/">Examples</a>
@@ -20,6 +20,30 @@
 **Codex** interprets the request, delegates work and evaluates the evidence. **Bugnaldo** is a Python command-line tool that prepares context for each agent, tracks dependencies and records which revision was tested. If the code changes after validation, Bugnaldo flags results that need another look.
 
 Reuse your existing agents, add missing roles and choose which project notes each role can read. The CLI runs without a background service, MCP or ECC. The CLI prompts, sample project and detailed guides are in Portuguese. This walkthrough includes the answers you need for the example.
+
+## Install the skill in Codex
+
+On Linux with [uv](https://docs.astral.sh/uv/), Git and Python 3.11+, open the root of **the project where you want to use Bugnaldo**. If you already installed the CLI from a clone, run only the second command.
+
+```sh
+uv tool install --link-mode copy git+https://github.com/vncs2012/seu-bugnaldo.git
+bugnaldo install
+```
+
+Keep `bugnaldo` on the `PATH` available to Codex. If the shell cannot find the CLI, follow uv’s instructions to add its executable directory to your `PATH` and reopen your terminal.
+
+In Codex, type **`$seu-bugnaldo-publico`** and ask “Explore this project and help me build my team.” Restart the client if the skill does not appear. The installer copies the skill and its guides to `.agents/skills/seu-bugnaldo-publico/`. Git can see these files, so review them before committing. Existing agents and Codex settings stay untouched.
+
+| Goal | Command |
+| --- | --- |
+| Preview without writing | `bugnaldo install --dry-run` |
+| Target another project | `bugnaldo install --project --repo /path/to/project` |
+| Install for your user in `~/.agents/skills/` | `bugnaldo install --global` |
+| Check the installed files | `bugnaldo doctor --project` |
+| Sync the skill with the updated CLI | `bugnaldo update` |
+| Remove only the managed skill | `bugnaldo uninstall` |
+
+Choose one scope to avoid duplicates. Use `--global` to check, update or remove a user installation. All write commands support `--dry-run`. The installer refuses collisions, links and manual changes to managed files. `team apply` still targets isolated catalogs only.
 
 ## Try the inventory fix without an AI account
 
@@ -56,7 +80,7 @@ Copy mode prevents the installer from creating hard links to skill files, which 
 
 To try the CLI without installing it, run `python3 -B -m bugnaldo self-test`.
 
-**Already using 1.0.0?** The package version is unchanged. After updating your clone, reinstall with `uv pip install --reinstall-package seu-bugnaldo --link-mode copy --python .venv/bin/python .`. Installing the CLI leaves previously copied skills untouched. Check `team preview` before using `team apply` in the same isolated catalog.
+**Already using 1.0.0?** The package version is unchanged. After updating your clone, reinstall with `uv pip install --reinstall-package seu-bugnaldo --link-mode copy --python .venv/bin/python .`. Then run `bugnaldo install` for the first skill installation or `bugnaldo update` to refresh a managed copy.
 
 ## Build your first team
 
@@ -156,4 +180,6 @@ Combined tests require Git, Linux with Landlock and a compatible version of `/us
 
 Install version **1.0.0** from this repository. MCP Premium is a planned, optional extension intended to be free to install and use. See the [architecture and roadmap](docs/roadmap.md).
 
-The project owner has yet to choose a distribution license.
+## License
+
+[Apache License 2.0](LICENSE).
