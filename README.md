@@ -6,7 +6,7 @@
 
 <p align="center"><strong>Português</strong> · <a href="README.en.md" lang="en">English</a></p>
 
-<p align="center"><strong>Orquestre agentes no Codex, controle o uso de tokens e saiba qual revisão passou nos testes.</strong></p>
+<p align="center"><strong>Coordene agentes de IA, acompanhe o uso de tokens e saiba qual revisão passou nos testes.</strong></p>
 
 <p align="center">
   <a href="#comece-aqui">Comece aqui</a> ·
@@ -17,7 +17,7 @@
   <a href="LICENSE">Apache 2.0</a>
 </p>
 
-O **Seu Bugnaldo** combina uma skill do Codex com uma CLI em Python. Você define as regras do projeto e quem pode consultar cada documento. O Codex monta o time e delega o trabalho. O Python prepara o contexto de cada agente, registra os resultados e detecta mudanças que invalidam os testes.
+O **Seu Bugnaldo** é uma CLI em Python que funciona com agentes de desenvolvimento capazes de executar comandos no terminal e ler JSON. Você define as regras do projeto e quem pode consultar cada documento. O Bugnaldo prepara o contexto de cada papel e registra os resultados.
 
 A ideia é **evitar gastar tokens com trabalho repetido**. Por exemplo, o tester pode revisar a correção de estoque com os resultados da suíte em mãos. Se o código mudar, o Bugnaldo sinaliza que aquela prova perdeu a validade.
 
@@ -27,14 +27,35 @@ A ideia é **evitar gastar tokens com trabalho repetido**. Por exemplo, o tester
 
 ## Comece aqui
 
-Você precisa de Linux, Python 3.11+, Git, [uv](https://docs.astral.sh/uv/) e Codex. Na raiz do seu projeto, instale a CLI e adicione a skill localmente.
+Você precisa de Linux, Python 3.11+, Git e [uv](https://docs.astral.sh/uv/). Na raiz do projeto, instale a CLI e confira o que ela encontrou.
 
 ```sh
 uv tool install --link-mode copy git+https://github.com/vncs2012/seu-bugnaldo.git
-bugnaldo install
+bugnaldo inspect --repo . --json
 ```
 
-Abra o mesmo projeto no Codex e envie este pedido.
+### Use com seu agente de IA
+
+A inspeção identifica tecnologias, lista documentos e sugere testes. Para que seu agente faça essa leitura e proponha um time, abra o projeto na sua ferramenta de IA e envie este pedido.
+
+```text
+Execute bugnaldo inspect --repo . --json e use o resultado para propor
+um time para este projeto. Pergunte quais regras e documentos cada papel
+pode consultar. Aguarde minha aprovação antes de alterar arquivos.
+```
+
+Para dividir o trabalho entre vários agentes, sua ferramenta precisa delegar tarefas diretamente ou por meio de um adaptador. No [fluxo pela CLI](docs/orquestracao.md), o coordenador usa `bugnaldo run dispatch --json` para reservar uma etapa, guarda o `ticket` e envia apenas o `packet` ao agente. Depois, registra o resultado e as evidências com `bugnaldo run report`.
+
+### Integração com o Codex
+
+A versão 1.0.0 busca perfis automaticamente nos catálogos do Codex. Se você usa o Codex, instale a skill no projeto e confira a instalação.
+
+```sh
+bugnaldo install
+bugnaldo doctor --project
+```
+
+Abra o projeto no Codex e envie este pedido.
 
 ```text
 $seu-bugnaldo Conheça este projeto e aproveite os agentes que já tenho.
@@ -47,9 +68,9 @@ Mostre o time proposto antes de alterar qualquer arquivo.
 Quer experimentar sem instalar nada? [Rode a demonstração local](#demonstração).
 
 <details>
-<summary><strong>Instalação global, atualização e remoção</strong></summary>
+<summary><strong>Skill do Codex · instalação global, atualização e remoção</strong></summary>
 
-Para conferir a instalação, rode `bugnaldo doctor --project`. Se o terminal não encontrar `bugnaldo`, adicione a pasta de executáveis do uv ao `PATH` usado pelo Codex. Se a skill ainda não aparecer, reinicie o cliente.
+Se o terminal não encontrar `bugnaldo`, adicione a pasta de executáveis do uv ao `PATH` usado pelo Codex. Se a skill ainda não aparecer, reinicie o cliente.
 
 A pasta `.agents/skills/seu-bugnaldo-publico/` mantém o nome original por compatibilidade. A chamada é `$seu-bugnaldo`. Confira os arquivos antes de incluí-los no Git.
 
@@ -75,10 +96,10 @@ Escolha um escopo para evitar duplicatas. Para o perfil pessoal, use `--global` 
 
 ## Controle de tokens
 
-Antes de delegar, peça um plano no Codex. Adapte o exemplo ao seu projeto.
+Antes de delegar, peça um plano ao seu agente. Se usar a skill do Codex, comece o pedido com `$seu-bugnaldo`.
 
 ```text
-$seu-bugnaldo Use a equipe aprovada. Planeje a correção do cancelamento
+Use a equipe aprovada. Planeje a correção do cancelamento
 em estoque.py. Só reponha estoque se já houve baixa.
 Mostre quem precisa participar, quais notas cada papel pode consultar
 e quais testes precisamos executar. Aguarde minha aprovação para editar.
@@ -127,7 +148,7 @@ Etapas da mesma revisão · dev → tester
 Alteração posterior detectada · relatos anteriores invalidados.
 ```
 
-Para conferir o efeito da compactação, procure a linha `Mesmo turno`. Ela compara a resposta completa da entrevista com a versão compacta em **bytes de JSON**. Para medir a economia de tokens, use os contadores do Codex para a tarefa inteira.
+Para conferir o efeito da compactação, procure a linha `Mesmo turno`. Ela compara a resposta completa da entrevista com a versão compacta em **bytes de JSON**. Para medir a economia de tokens, use os contadores da sua ferramenta de IA para a tarefa inteira.
 
 **O que mudou?** Se a loja já tinha dado baixa, o saldo volta a sete. Se não, fica em quatro. Depois dos testes, o exemplo edita o arquivo de novo. O Bugnaldo detecta a mudança e invalida os relatos da revisão anterior.
 
@@ -171,7 +192,7 @@ bugnaldo plan --repo "$REPO" --team "$LAB/time.json" \
   --accept "Cada loja vê apenas os próprios pedidos"
 ```
 
-A mudança de permissão recebe risco alto. O plano propõe desenvolvimento, testes técnicos, QA funcional e revisão independente. Uma pendência de disponibilidade significa que o Codex ainda precisa confirmar o perfil na sessão.
+A mudança de permissão recebe risco alto. O plano propõe desenvolvimento, testes técnicos, QA funcional e revisão independente. Se houver uma pendência de disponibilidade, confirme se o perfil está acessível na sessão da sua ferramenta de IA.
 
 ### Personalize o time pela entrevista
 
@@ -196,7 +217,7 @@ bugnaldo team preview --repo "$REPO" --codex-home "$LAB/origem" \
 
 Se precisar interromper, digite `/pausa` e depois retome o `init` com `--resume`. Execute a prévia só depois que a equipe estiver salva. A prévia mostra os arquivos propostos. Para aplicar e reverter os perfis em um catálogo isolado, siga o [guia da CLI](docs/guia.md).
 
-Para usar seu próprio projeto, defina `REPO` com o caminho da raiz do checkout e omita `--codex-home` para consultar o catálogo padrão. Use `bugnaldo discover --repo "$REPO" --kind agent` para listar os agentes existentes. Guarde a equipe, os rascunhos e o estado em uma pasta privada e persistente fora do projeto. Esses arquivos podem conter regras internas em texto claro.
+Para usar seu próprio projeto, defina `REPO` com o caminho da raiz do checkout e omita `--codex-home` para consultar o catálogo padrão do Codex. Use `bugnaldo discover --repo "$REPO" --kind agent` para listar os perfis encontrados nesse catálogo e no projeto. Guarde a equipe, os rascunhos e o estado em uma pasta privada e persistente fora do projeto. Esses arquivos podem conter regras internas em texto claro.
 
 ### Ensine o vocabulário da equipe
 
@@ -215,10 +236,11 @@ A busca local retorna o parágrafo que contém a regra. A expressão não amplia
 </details>
 
 <details>
-<summary><strong>Como o Codex delega tarefas e o Python prepara a fila</strong></summary>
+<summary><strong>Como o Python prepara a fila e a ferramenta de IA delega tarefas</strong></summary>
 
-- **Na conversa com o Codex**, a [skill](bugnaldo/skill/SKILL.md) orienta a entrevista e a delegação. O cliente confirma os perfis disponíveis, entrega a cada agente o seu pacote e confere as evidências. Veja [como coordenar uma tarefa](docs/coordenacao.md).
-- **Pelo terminal**, o [adaptador do Codex CLI](docs/codex-exec.md) pode chamar `codex exec` com autorização explícita. Essa execução usa a conta configurada e pode consumir sua cota. Os comandos de planejamento acima funcionam sem conta de IA.
+- **Em clientes com delegação**, use a [fila em JSON](docs/coordenacao.md) para encaminhar cada tarefa a um agente disponível e conferir o resultado antes de avançar.
+- **Na conversa com o Codex**, a [skill](bugnaldo/skill/SKILL.md) orienta a entrevista e a delegação. O cliente confirma os perfis disponíveis, entrega a cada agente o seu pacote e confere as evidências.
+- **Com o Codex no terminal**, o [adaptador do Codex CLI](docs/codex-exec.md) pode chamar `codex exec` com autorização explícita. Essa execução usa a conta configurada e pode consumir sua cota. Os comandos de planejamento acima funcionam sem conta de IA.
 
 ### Fila, contexto e QA
 

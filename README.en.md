@@ -6,7 +6,7 @@
 
 <p align="center"><a href="README.md" lang="pt-BR">Português</a> · <strong>English</strong></p>
 
-<p align="center"><strong>Orchestrate agents in Codex, track token usage and see which revision passed the tests.</strong></p>
+<p align="center"><strong>Coordinate AI agents, track token usage and see which revision passed the tests.</strong></p>
 
 <p align="center">
   <a href="#quickstart">Quickstart</a> ·
@@ -17,7 +17,7 @@
   <a href="LICENSE">Apache 2.0</a>
 </p>
 
-**Seu Bugnaldo** pairs a Codex skill with a Python CLI. You define the project rules and decide who can read each document. Codex builds the team and delegates the work. Python prepares context for each agent, records results and flags changes that invalidate earlier tests.
+**Seu Bugnaldo** is a Python CLI for AI coding agents that can run shell commands and read JSON. You set the project rules and decide who can read each document. Bugnaldo prepares context for each role and records the results.
 
 The goal is to **avoid spending tokens on repeated work**. For example, a tester can review an inventory fix using test results for that exact revision. If the code changes, Bugnaldo flags the evidence as stale.
 
@@ -27,14 +27,35 @@ The goal is to **avoid spending tokens on repeated work**. For example, a tester
 
 ## Quickstart
 
-Start in the root of your project on Linux with Python 3.11+, Git, [uv](https://docs.astral.sh/uv/) and Codex. The first command installs the CLI. The second adds the skill to this project only.
+From your project root, install the CLI and inspect the project. You’ll need Linux, Python 3.11+, Git and [uv](https://docs.astral.sh/uv/).
 
 ```sh
 uv tool install --link-mode copy git+https://github.com/vncs2012/seu-bugnaldo.git
-bugnaldo install
+bugnaldo inspect --repo . --json
 ```
 
-Open the same project in Codex and send this prompt.
+### Use your preferred AI agent
+
+The inspection identifies technologies, lists documents and suggests tests. To have your agent inspect the project and propose a team, open it in your AI tool and try this prompt.
+
+```text
+Run bugnaldo inspect --repo . --json and use the results to propose a team
+for this project. Ask which rules and documents each role can access.
+Wait for my approval before changing any files.
+```
+
+To split work across agents, your tool needs to support delegation directly or through an adapter. In the [CLI workflow](docs/orquestracao.md), the coordinator uses `bugnaldo run dispatch --json` to reserve a step, keeps the `ticket` and sends only the `packet` to the agent. It then records the result and evidence with `bugnaldo run report`.
+
+### Codex integration
+
+Version 1.0.0 uses Codex catalogs for automatic profile discovery. If you use Codex, install the project skill and check the installation.
+
+```sh
+bugnaldo install
+bugnaldo doctor --project
+```
+
+Open the project in Codex and send this prompt.
 
 ```text
 $seu-bugnaldo Explore this project and reuse the agents I already have.
@@ -47,9 +68,9 @@ Show me the proposed team before changing any files.
 Prefer to try it without installing anything? [Run the local demo](#demo). The CLI, sample project and detailed guides are in Portuguese.
 
 <details>
-<summary><strong>Global installation, updates and removal</strong></summary>
+<summary><strong>Codex skill · global installation, updates and removal</strong></summary>
 
-Run `bugnaldo doctor --project` to check the installation. If your shell cannot find `bugnaldo`, add the uv executable directory to the `PATH` used by Codex. Restart the client if the skill still does not appear.
+If your shell cannot find `bugnaldo`, add the uv executable directory to the `PATH` used by Codex. Restart the client if the skill still does not appear.
 
 The directory `.agents/skills/seu-bugnaldo-publico/` keeps its original name for compatibility. Invoke the skill with `$seu-bugnaldo`. Review the files before committing them to Git.
 
@@ -75,10 +96,10 @@ Choose one scope to avoid duplicates. Use `--global` to check, update or remove 
 
 ## Token usage
 
-Before delegating, ask Codex for a plan. Adapt this example to your project.
+Before delegating, ask your agent for a plan. If you use the Codex skill, start the prompt with `$seu-bugnaldo`.
 
 ```text
-$seu-bugnaldo Use the approved team. Plan a fix for order cancellations
+Use the approved team. Plan a fix for order cancellations
 in estoque.py. Only restore inventory if stock was previously deducted.
 Show which roles are needed, which notes each role can read and which
 tests we need to run. Wait for my approval before editing.
@@ -127,7 +148,7 @@ Etapas da mesma revisão · dev → tester
 Alteração posterior detectada · relatos anteriores invalidados.
 ```
 
-Look for the line starting with `Mesmo turno`. It compares the full interview response with the compact version in **bytes of JSON**. To check for token savings, use Codex usage counters for the whole task.
+Look for the line starting with `Mesmo turno`. It compares the full interview response with the compact version in **bytes of JSON**. To check for token savings, use your AI tool’s usage counters for the whole task.
 
 **What changed?** If the store had deducted the items, the count returns to seven. Otherwise it stays at four. The example edits the file again after testing. Bugnaldo detects the change and invalidates the reports for the earlier revision.
 
@@ -171,7 +192,7 @@ bugnaldo plan --repo "$REPO" --team "$LAB/time.json" \
   --accept "Each store can only see its own orders"
 ```
 
-The permissions change is high risk. The plan calls for development, technical testing, functional QA and independent review. A pending availability check means Codex still needs to confirm that the profile is available in the session.
+The permissions change is high risk. The plan calls for development, technical testing, functional QA and independent review. If availability is pending, check that the profile is accessible in your AI session.
 
 ### Customize the team through the interview
 
@@ -196,7 +217,7 @@ bugnaldo team preview --repo "$REPO" --codex-home "$LAB/origem" \
 
 Type `/pausa` to pause the interview. Resume by adding `--resume` to the `init` command. Once the team file exists, run the preview to see the proposed files. The [CLI guide](docs/guia.md) explains how to apply and revert profiles in an isolated catalog.
 
-For your own project, set `REPO` to the root of the checkout and omit `--codex-home` to use your default catalog. List existing agents with `bugnaldo discover --repo "$REPO" --kind agent`. Keep team files, drafts and run state in a private, persistent directory outside your project. They may contain internal rules in plain text.
+For your own project, set `REPO` to the root of the checkout and omit `--codex-home` to use your default Codex catalog. List profiles from that catalog and the project with `bugnaldo discover --repo "$REPO" --kind agent`. Keep team files, drafts and run state in a private, persistent directory outside your project. They may contain internal rules in plain text.
 
 ### Teach Bugnaldo your team's vocabulary
 
@@ -215,10 +236,11 @@ Local search returns the paragraph containing the rule. A phrase cannot grant ad
 </details>
 
 <details>
-<summary><strong>How Codex delegates tasks and Python prepares the queue</strong></summary>
+<summary><strong>How Python prepares the queue and your AI tool delegates tasks</strong></summary>
 
-- **In a Codex conversation**, the [skill](bugnaldo/skill/SKILL.md) guides the interview and delegation. The client checks profile availability, sends each agent its assignment and reviews the evidence. See [task coordination](docs/coordenacao.md).
-- **In the terminal**, the [Codex CLI adapter](docs/codex-exec.md) can run `codex exec` with explicit permission. It uses your configured account and may consume your quota. The planning commands above work offline.
+- **In clients that support delegation**, use the [JSON queue](docs/coordenacao.md) to assign each task to an available agent and check its result before moving on.
+- **In a Codex conversation**, the [skill](bugnaldo/skill/SKILL.md) guides the interview and delegation. The client checks profile availability, sends each agent its assignment and reviews the evidence.
+- **With Codex in the terminal**, the [Codex CLI adapter](docs/codex-exec.md) can run `codex exec` with explicit permission. It uses your configured account and may consume your quota. The planning commands above work offline.
 
 ### What Python can prepare
 
