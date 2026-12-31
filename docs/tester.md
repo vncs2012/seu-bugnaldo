@@ -14,6 +14,8 @@ Cada argumento `--review-test` é um vetor JSON. A CLI elimina duplicatas exatas
 
 Confira `reservation.packet.context.review` e, quando presente, `checks`. Antes de confiar no resumo, confirme que os arquivos necessários estão rastreados, que as suítes esperadas executaram e que a revisão continua a mesma. Em caso de falha, cobertura parcial, dependências ausentes ou risco elevado, investigue o caso e obtenha a saída do teste relevante em ambiente autorizado. Compare o diff e os critérios mesmo com todos os testes verdes. Preserve a decisão independente do tester. Não envie o ticket nem o relato da implementação. Um resumo de testes nunca aprova a tarefa.
 
+Nos modos adaptativos, o plano apresenta `signal` também com `--compact`. Quando a comparação passou, o escopo cobre as mudanças e a evidência confere, `recommendations` inclui `reuse_passed_comparison_without_rerunning_checks` e `rerun_checks` é `false`. Reaproveite a comparação na revisão indicada no pacote e confira o diff e os critérios de aceite. Se houver lacunas, siga `signal.reasons` para aprofundar a revisão. A ação `investigate` orienta a esclarecer a evidência antes de repetir testes e `rework` indica falha ou regressão a tratar.
+
 Se a preparação falhar após o relato, confira `recorded` e `reservation_error` e use `run status` antes de reservar de novo. A etapa relatada pode já estar salva. Se o checkout mudou, preserve o trabalho e abra nova execução.
 
 ## Consumo

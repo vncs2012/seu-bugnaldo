@@ -68,8 +68,9 @@ def read_json(path: Path) -> dict:
     return data
 
 
-def write_json(path: Path, data: dict, *, replace_draft: bool = False) -> None:
-    raw = (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode()
+def write_json(path: Path, data: dict, *, replace_draft: bool = False, compact: bool = False) -> None:
+    layout = {"separators": (",", ":")} if compact else {"indent": 2}
+    raw = (json.dumps(data, ensure_ascii=False, **layout) + "\n").encode()
     if len(raw) > LIMIT:
         raise ValueError("A configuração excede 512 KiB.")
     path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)

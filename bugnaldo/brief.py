@@ -50,6 +50,10 @@ def context(team, plan, role, repo, limit, *, focus=None, store=None, checklist=
         if available < 120:
             raise ValueError("Amplie o limite para incluir os trechos e suas referências.")
         found = excerpts(repo, team, role, query, limit=available)
+        if found.get("needs_confirmation"):
+            from .vocabulary import ConfirmationRequired
+
+            raise ConfirmationRequired()
         for key in ("reads", "sources", "sources_omitted"):
             block[key] = found[key]
         block["truncated"] |= found["incomplete"]

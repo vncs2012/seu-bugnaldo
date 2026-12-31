@@ -55,6 +55,12 @@ def start_options(p):
     from .planning import mode_option
 
     mode_option(p)
+    p.add_argument(
+        "--reuse-qa", action="store_true", help="permitir retomar o QA do roteiro no modo equilibrado"
+    )
+    p.add_argument(
+        "--adaptive-qa", action="store_true", help="avaliar QA local por critério em mudanças elegíveis"
+    )
     policy.options(p)
     p.add_argument("--task", required=True)
     p.add_argument("--accept", action="append", required=True)
@@ -147,6 +153,7 @@ def _advance(a, path, repo, team, *, reply=None):
                 reply = {
                     "counts": a.counts,
                     "actual_model": a.model,
+                    "usage_session": bool(getattr(a, "usage_session", None)),
                     "ticket": a.ticket,
                     "instance": a.instance,
                     "result": {"outcome": a.outcome, "summary": a.summary, "evidence": a.evidence},
@@ -208,6 +215,10 @@ def start_state(a, repo, home, team):
     }
     if getattr(a, "mode", None):
         request["mode"] = a.mode
+    if getattr(a, "adaptive_qa", False):
+        request["adaptive_qa"] = True
+    if getattr(a, "reuse_qa", False):
+        request["reuse_qa"] = True
     if a.lean:
         request["lean"] = True
     config = policy.load(a, repo, home, team)
@@ -316,6 +327,8 @@ def human(data):
             audit = data["optimization"]
             print("Contexto ·", audit["selection"], "·", audit["reason"])
         print("Reserva para o cliente ·", data["ticket"])
+        if "resume_instance" in data:
+            print("Instância de QA que pode ser retomada ·", data["resume_instance"])
         print(json.dumps(data["packet"], ensure_ascii=False, separators=(",", ":")))
         return
     labels = {

@@ -24,6 +24,7 @@ _SKILL_FILES = (
     "references/integration.md",
     "references/delivery.md",
     "references/models.md",
+    "references/queue.md",
 )
 _MANAGED_DIRECTORIES = ("agents", "skills", _SKILL_DIRECTORY, f"{_SKILL_DIRECTORY}/references")
 _PROJECT_ID = re.compile(r"[0-9a-f]{12}")

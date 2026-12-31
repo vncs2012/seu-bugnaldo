@@ -5,6 +5,7 @@ from __future__ import annotations
 from copy import deepcopy
 from pathlib import Path
 
+from . import vocabulary
 from .discovery import discover_agents
 from .team import agents, compose, note_path, slug
 from .workspace import clean, external, write_json
@@ -19,6 +20,7 @@ _FIELDS = {
     "code_access": "Acesso ao código",
     "binding": "Vínculo",
     "knowledge": "Notas do papel",
+    "vocabulary": "Expressões confirmadas",
     "required": "Obrigatoriedade",
     "reuse": "Reaproveitamento",
 }
@@ -42,6 +44,9 @@ def add_parser(operations):
     )
     command.add_argument("--note", help="nota .md ou .txt no projeto a vincular ao papel")
     command.add_argument("--note-topic", help="assunto da nota indicada em --note")
+    command.add_argument(
+        "--vocabulary", help="substituir as expressões deste papel em --note (linha:expressão|...) ou - para retirar"
+    )
     binding = command.add_mutually_exclusive_group()
     binding.add_argument("--bind", help="nome de um agente elegível encontrado no inventário")
     binding.add_argument("--alternative", action="store_true", help="propor um perfil próprio para o papel")
@@ -95,6 +100,7 @@ def _remove(config, role, drop_references):
     for note in notes:
         note["roles"].remove(key)
     config["knowledge"] = [note for note in config["knowledge"] if note["roles"]]
+    vocabulary.remove(config, key)
     config["roles"].remove(role)
 
 
@@ -110,7 +116,16 @@ def _edit(a, config, role, repo, resources):
     if a.specialty:
         # compose deriva o acesso das capacidades após cada mudança.
         role.pop("code_access", None)
-    if a.note is not None:
+    if a.vocabulary is not None:
+        path = note_path(repo, a.note).as_posix()
+        key = role["id"]
+        if not any(n["path"] == path and key in n["roles"] for n in config["knowledge"]):
+            raise ValueError("A nota precisa estar autorizada para este papel antes da confirmação.")
+        vocabulary.remove(config, key, path)
+        if a.vocabulary != "-":
+            entries = vocabulary.confirm(repo, path, [key], a.vocabulary)
+            config.setdefault("vocabulary", []).extend(entries)
+    elif a.note is not None:
         _note(config, repo, role["id"], a.note, a.note_topic)
     if a.bind is not None:
         if a.bind not in agents(resources):
@@ -161,6 +176,11 @@ def _changes(before, after, key):
     )
     if old_notes != new_notes:
         add("knowledge", old_notes, new_notes)
+    old_terms, new_terms = (
+        [item for item in t.get("vocabulary", []) if key in item["roles"]] for t in (before, after)
+    )
+    if old_terms != new_terms:
+        add("vocabulary", len(old_terms), f"{len(new_terms)} após revisão")
     was_required, is_required = key in before["required"], key in after["required"]
     if is_required and not was_required:
         add("required", "opcional", "obrigatório")
@@ -189,6 +209,8 @@ def run(a, repo, home, team):
         raise ValueError("Informe pelo menos um ajuste para o papel.")
     if a.drop_references and not a.remove:
         raise ValueError("Use --drop-references com --remove.")
+    if a.vocabulary is not None and (a.note is None or a.note_topic is not None):
+        raise ValueError("Use --vocabulary com --note e sem --note-topic.")
     if a.note_topic is not None and a.note is None:
         raise ValueError("Use --note-topic com --note.")
     if a.reuse is not None and not a.alternative:

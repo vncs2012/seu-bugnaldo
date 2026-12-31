@@ -224,7 +224,7 @@ def _rows(state, rates=None):
     for key, entry in steps.items():
         if not isinstance(entry, dict):
             raise ValueError("Etapa inválida.")
-        if entry.get("status") != "pending":
+        if entry.get("status") != "pending" and entry.get("channel") != "local-qa":
             rows.append(_row(key, entry, rates))
     return rows
 
@@ -260,6 +260,8 @@ def summary(state, repo, *, details=False, rates=None):
     rates = _rates(rates)
     rows = _rows(state, rates)
     data = _subtotal(rows, rates)
+    if local := [key for key, row in state["steps"].items() if row.get("channel") == "local-qa"]:
+        data["local_qa"] = local
     data["retries"] = len(state["history"])
     data.update(forecast_progress.comparison(state, data["totals"]))
     if any(map(_has_model, rows)):

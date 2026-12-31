@@ -6,7 +6,7 @@ import re
 import unicodedata
 from pathlib import Path
 
-from . import model_interview, model_preview
+from . import model_interview, model_preview, vocabulary
 from .model_setup import ModelSetup
 from .planning import _SENSITIVE_PATH, plan
 from .team import AGENT, HINTS, agents, compose, note_path
@@ -40,6 +40,7 @@ STEP_LABELS = {
     "rules": "Regras de negócio",
     "knowledge": "Nota de referência",
     "readers": "Leitura da nota",
+    "vocabulary": "Expressões confirmadas",
     "reuse": "Composição da equipe",
     "bindings": "Vínculos com perfis",
     "mode": "Modo de validação",
@@ -154,6 +155,8 @@ def _config(a):
         config["bindings"] = _bindings(a)
     if a["knowledge"] != "-":
         config["knowledge"] = [{"path": a["knowledge"], "roles": _split(a["readers"])}]
+    if "vocabulary" in a:
+        config["vocabulary"] = a["vocabulary"]
     return config
 
 
@@ -371,6 +374,7 @@ def _terminal_help():
     print("/resumo · Mostra o andamento da entrevista e o estado do rascunho.")
     print("/sugestao · Registra a recomendação exibida para a pergunta atual, quando houver.")
     print("/corrigir chave=valor · Revê uma resposta. Consulte as chaves em /resumo.")
+    print("/corrigir vocabulary=linha:expressão · Autoriza o reuso local após a nota e os leitores.")
     print("/pausa · Interrompe a entrevista. Para retomar, use o mesmo --draft com --resume.")
 
 
@@ -406,7 +410,13 @@ def guided(
         state = read_json(draft)
         if state.get("project") != identity or not isinstance(state.get("answers"), dict):
             raise ValueError("Use o rascunho deste checkout.")
-        answers.update({k: _validate(k, v) for k, v in state["answers"].items()})
+        saved = state["answers"]
+        answers.update({k: _validate(k, v) for k, v in saved.items() if k != "vocabulary"})
+        if "vocabulary" in saved:
+            if existing is not None or answers.get("knowledge", "-") == "-" or "readers" not in answers:
+                raise ValueError("O vocabulário exige uma nota e seus leitores confirmados.")
+            source = {"path": Path(answers["knowledge"]).as_posix(), "roles": _split(answers["readers"])}
+            answers["vocabulary"] = vocabulary.validate(saved["vocabulary"], [source])
         setup.restore(state, models)
         migrated = setup.draft(identity) != state
         if answers.get("knowledge", "-") != "-":
@@ -414,6 +424,7 @@ def guided(
                 _note(repo, answers["knowledge"])
             except (ValueError, OSError):
                 answers.pop("knowledge")
+                answers.pop("vocabulary", None)
                 answers.pop("readers", None)
                 answers.pop("confirm_models", None)
                 repaired = True
@@ -424,6 +435,17 @@ def guided(
         key, sep, value = assignment.partition("=")
         if not sep:
             raise ValueError("Informe a resposta como chave=valor.")
+        if key == "vocabulary" and existing is None:
+            if value.strip() == "-":
+                answers.pop(key, None)
+            else:
+                if answers.get("knowledge", "-") == "-" or "readers" not in answers:
+                    raise ValueError("Confirme primeiro a nota e seus leitores.")
+                answers[key] = vocabulary.confirm(
+                    repo, answers["knowledge"], _split(answers["readers"]), value
+                )
+            answers.pop("confirm_models", None)
+            return
         value = _validate(key, value)
         if key in model_interview.KEYS:
             setup.record(key, value)
@@ -432,6 +454,8 @@ def guided(
             raise ValueError("Use apenas as perguntas de modelos para revisar uma equipe pronta.")
         if answers.get(key) != value:
             answers.pop("confirm_models", None)
+            if key in ("knowledge", "readers"):
+                answers.pop("vocabulary", None)
         if key == "knowledge":
             if value != "-":
                 _note(repo, value)
@@ -478,6 +502,8 @@ def guided(
             if status["next"]:
                 return status, None
             config = _config(answers)
+            if "vocabulary" in config:
+                config["project"] = identity
             if not setup.enabled:
                 return status, config
             team = compose(repo, config, resources, observed["stack"])

@@ -98,6 +98,17 @@ class DispatchHintTests(unittest.TestCase):
         self.assertEqual(rigorous["review"]["depth"], "deep")
         self.assertFalse(rigorous["review"]["approve"])
 
+    def test_resume_signal_does_not_expose_instance_or_ticket(self):
+        claim = reservation(access="read-only")
+        claim["resume_instance"] = "private-qa-instance"
+        decision = hint({"reservation": claim, "next": {"action": "wait"}}, "balanced")
+        self.assertTrue(decision["resume"])
+        self.assertEqual(decision["action"], "delegate")
+        self.assertNotIn("private-", json.dumps(decision))
+        claim["packet"]["code_access"] = claim["packet"]["context"]["code_access"] = "scoped-edit"
+        decision = hint({"reservation": claim, "next": {"action": "wait"}}, "balanced")
+        self.assertNotIn("resume", decision)
+
     def test_unknown_mode_or_malformed_result_stops_without_echoing_input(self):
         self.assertEqual(hint(None, "balanced"), {"action": "stop", "reason": "invalid_input"})
         self.assertEqual(hint({"private": "do not copy"}, "unknown")["action"], "stop")

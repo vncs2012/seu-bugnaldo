@@ -42,6 +42,7 @@ def _advance_result(a, repo, home, team, state, plan, layout, current, *, record
         try:
             if getattr(a, "memory", None):
                 a.memory = usage.input_path(a.memory, repo, home)
+            a.conditional_qa = plan.get("adaptive", {}).get("qa") == "conditional"
             a.review_risk = plan["risk"]
             a.execution_mode = plan.get("adaptive", {}).get("effective")
             reservation = _reserve(a, repo, team, state, plan, layout, current, prepare=prepare)
@@ -65,10 +66,16 @@ def _advance_result(a, repo, home, team, state, plan, layout, current, *, record
     if reservation_error is not None:
         result["reservation_error"] = reservation_error
     if "adaptive" in plan:
-        from .dispatch_hint import hint
+        from .dispatch_hint import direct_eligible, hint
 
         result["adaptive"] = plan["adaptive"]
         result["decision"] = hint(result, plan["adaptive"]["effective"])
+        if plan["adaptive"].get("qa") == "conditional":
+            local = any(s.get("channel") == "local-qa" for s in state["steps"].values())
+            proof = next((s["functional"] for s in state["steps"].values() if "functional" in s), None)
+            result["decision"]["qa"] = "local" if local else proof["status"] if proof else "independent"
+        if getattr(a, "direct", False) and direct_eligible(result, team, plan, state):
+            result["decision"].update(action="direct", self_test=True)
     return result
 
 
@@ -122,6 +129,7 @@ def run(a, repo, home, load_team, prepare=None):
             },
             counts=counts,
             actual_model=getattr(a, "model", None),
+            usage_session=bool(getattr(a, "usage_session", None)),
         )
         result = _advance_result(
             a, repo, home, team, state, plan, layout, current, recorded=recorded, prepare=prepare

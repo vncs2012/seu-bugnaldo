@@ -89,6 +89,8 @@ def hint(result: object, mode: str) -> dict:
         packet = result["reservation"]["packet"]
         context = packet["context"]
         decision.update(access="packet_only", criteria="preserve")
+        if packet["code_access"] == "read-only" and result["reservation"].get("resume_instance"):
+            decision["resume"] = True
         if packet["code_access"] == "read-only":
             review = context.get("review", {})
             signal = review.get("signal")
@@ -100,3 +102,42 @@ def hint(result: object, mode: str) -> dict:
             else:
                 decision["review"] = _review(mode)
     return decision
+
+
+def direct_eligible(result, team, plan, state):
+    """Só o coordenador autorizado pode assumir o pacote de autoteste já reservado."""
+    from .planning import _SENSITIVE_PATH
+
+    reservation = result.get("reservation")
+    if not (
+        result["decision"]["action"] == "delegate"
+        and plan["adaptive"]["effective"] == "economic"
+        and plan["risk"] == "low"
+        and plan["intent"] == "change"
+        and plan.get("lean", {}).get("applied")
+        and len(plan["steps"]) == 1
+        and not team.get("required")
+        and not state["request"].get("policy")
+        and not state["history"]
+        and not state.get("correction")
+        and _valid_reservation(reservation)
+        and reservation.get("channel") == "client-brief"
+    ):
+        return False
+    packet = reservation["packet"]
+    context = packet["context"]
+    return (
+        packet["code_access"] == "scoped-edit"
+        and packet["revision"] == state["snapshot"]["revision"]
+        and 1 <= len(packet["scope"]) <= 2
+        and packet["scope"] == state["request"]["scope"]
+        and not any(
+            _SENSITIVE_PATH.search(part) or part.lower().startswith(".env")
+            for path in packet["scope"]
+            for part in path.split("/")
+        )
+        and bool(context["acceptance"])
+        and not context.get("truncated", True)
+        and not context.get("sources_omitted")
+        and not context.get("reuse_sources")
+    )

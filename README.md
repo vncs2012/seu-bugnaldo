@@ -4,6 +4,8 @@
 
 <h1 align="center">Seu Bugnaldo</h1>
 
+<p align="center"><strong>Português</strong> · <a href="README.en.md" lang="en">English</a></p>
+
 <p align="center">Monte uma equipe de agentes para o seu projeto e coordene o trabalho pelo Codex.</p>
 
 <p align="center">
@@ -54,6 +56,8 @@ O modo de cópia evita que o instalador crie links físicos para os arquivos da 
 
 Para testar sem instalar, use `python3 -B -m bugnaldo self-test`.
 
+**Já usa a 1.0.0?** A versão do pacote continua a mesma. Depois de atualizar o clone, reinstale no ambiente escolhido com `uv pip install --reinstall-package seu-bugnaldo --link-mode copy --python .venv/bin/python .`. A instalação da CLI não atualiza uma skill já copiada. Confira `team preview` antes de usar `team apply` no mesmo catálogo de laboratório.
+
 ## Monte seu primeiro time
 
 Use a [loja de exemplo](examples/store/) e um catálogo vazio. O plano abaixo permite ver como o risco da tarefa influencia a equipe antes de executar qualquer agente.
@@ -75,7 +79,17 @@ A mudança de permissão recebe risco alto. O plano propõe desenvolvimento, tes
 
 ### Personalize o time pela entrevista
 
-Para incluir regras de negócio e documentos, crie uma segunda proposta. Experimente informar a nota `docs/pedidos.md` e permitir a leitura pelo desenvolvimento e pelo QA.
+Na entrevista abaixo, use estas respostas para reproduzir o exemplo. Você pode trocar qualquer uma delas ao montar a sua equipe.
+
+| Pergunta | Resposta de exemplo |
+| --- | --- |
+| O que o projeto faz? | Loja de artesanato |
+| Qual regra os agentes devem seguir? | Devolver estoque só quando houve baixa |
+| Que nota podem consultar? | `docs/pedidos.md` |
+| Quem pode ler a nota? | `dev,qa` |
+| Como montar a equipe? | `completar` |
+| Qual nível de validação? | `equilibrado` |
+| Quem deve participar de toda tarefa? | `nenhum` |
 
 ```sh
 bugnaldo init --repo "$REPO" --codex-home "$LAB/origem" \
@@ -88,10 +102,36 @@ Se precisar interromper, digite `/pausa` e depois retome o `init` com `--resume`
 
 Para usar seu próprio projeto, defina `REPO` com o caminho da raiz do checkout e omita `--codex-home` para consultar o catálogo padrão. Use `bugnaldo discover --repo "$REPO" --kind agent` para listar os agentes existentes. Guarde a equipe, os rascunhos e o estado em uma pasta privada e persistente fora do projeto. Esses arquivos podem conter regras internas em texto claro.
 
+### Ensine o vocabulário da equipe
+
+Se a equipe chama o cancelamento de “desfazer venda”, associe a expressão à linha 4 da [nota de pedidos](examples/store/docs/pedidos.md). O exemplo usa a proposta da entrevista e salva uma cópia com o novo vocabulário para o papel `dev`.
+
+```sh
+bugnaldo team refine --repo "$REPO" --codex-home "$LAB/origem" \
+  --team "$LAB/equipe.json" --role dev --note docs/pedidos.md \
+  --vocabulary "4:desfazer venda" --out "$LAB/vocab.json"
+bugnaldo search --repo "$REPO" --codex-home "$LAB/origem" \
+  --team "$LAB/vocab.json" --role dev --query "Como desfazer uma venda?"
+```
+
+A busca local retorna o parágrafo que contém a regra. A expressão não amplia as permissões de leitura. Se a nota mudar, confirme a referência de novo. Veja [como cadastrar termos durante a entrevista](docs/conhecimento.md#reutilizar-expressões-da-entrevista).
+
 ## Passe do plano à execução
 
 - **Na conversa com o Codex**, a [skill](bugnaldo/skill/SKILL.md) orienta a entrevista e a delegação. O cliente confirma os perfis disponíveis, entrega a cada agente o seu pacote e confere as evidências. Veja [como coordenar uma tarefa](docs/coordenacao.md).
 - **Pelo terminal**, o [adaptador do Codex CLI](docs/codex-exec.md) pode chamar `codex exec` com autorização explícita. Essa execução usa a conta configurada e pode consumir sua cota. Os comandos de planejamento acima funcionam sem conta de IA.
+
+### O que o Python pode adiantar
+
+| Quando | O que usar |
+| --- | --- |
+| Há várias tarefas independentes | [`coordinate --prepare`](docs/coordenacao.md#preparar-no-python-antes-de-iniciar-o-coordenador) confere revisões e vagas. Só inicie o coordenador se `ready` for verdadeiro. |
+| O cliente pode enviar a fila na primeira mensagem | [`--first-message`](docs/coordenacao.md#enviar-a-fila-na-primeira-mensagem) prepara o guia e a fila. [`--reports`](docs/coordenacao.md#registrar-resultados-por-recibo) registra os resultados com recibos locais. |
+| Um agente precisa de uma missão curta | [`--worker-briefs`](docs/coordenacao.md#delegar-com-mensagens-menores) gera uma versão compacta por delegação. O pacote completo fica disponível para consulta. |
+| A mudança é simples e de baixo risco | [`--direct`](docs/coordenacao.md#execução-econômica-pelo-coordenador) permite ao coordenador editar e testar quando o escopo está autorizado e o plano permite. |
+| Já existem evidências de testes | O [tester](docs/tester.md) pode reutilizar comparações válidas da mesma revisão. [`--reuse-qa`](docs/coordenacao.md#retomar-o-qa) permite retomar a sessão de QA e [`--adaptive-qa`](docs/coordenacao.md#qa-adaptativo-opcional) aceita testes funcionais em casos elegíveis. |
+
+O cliente decide quando delegar e confere a entrega. Em cada delegação ou retomada, confirme o diretório absoluto do projeto. Guarde os recibos fora da conversa e compartilhe apenas o pacote autorizado para aquele papel.
 
 ## Como avaliar o consumo de tokens
 
@@ -114,6 +154,6 @@ Os testes combinados exigem Git, Linux com Landlock e uma versão compatível de
 
 ## Estado do projeto
 
-O desenvolvimento está em pausa na versão **1.0.0**. A instalação é feita a partir deste repositório. O MCP Premium é uma extensão opcional planejada, com instalação e uso gratuitos previstos. Consulte a [arquitetura e os próximos passos](docs/roadmap.md).
+A versão **1.0.0** é instalada a partir deste repositório. O MCP Premium é uma extensão opcional planejada, com instalação e uso gratuitos previstos. Consulte a [arquitetura e os próximos passos](docs/roadmap.md).
 
 A licença de distribuição ainda está pendente de definição pelo titular.

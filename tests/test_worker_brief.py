@@ -1,0 +1,124 @@
+import contextlib
+import io
+import json
+import stat
+import unittest
+from copy import deepcopy
+from unittest.mock import patch
+
+from bugnaldo import reports
+from bugnaldo.cli import main
+from bugnaldo.worker_brief import project
+from tests import test_preflight
+from tests.test_batch import PASSED, BatchFixture
+
+
+class BriefTests(unittest.TestCase):
+    def setUp(self):
+        review = {
+            "depth": "deep", "coverage_complete": True, "scope_gaps": 0, "review_paths": ["m.py"],
+            "recommendations": ["reuse_passed_comparison_without_rerunning_checks"],
+            "signal": {"depth": "deep", "reuse": True, "reasons": [], "action": "review"},
+            "complexity": {"unknown_files": 0, "changed_files": 1},
+            "checks_reusable": True, "rerun_checks": False,
+        }
+
+        def side(status, failures):
+            return {
+                "status": status, "commands": [{"status": status, "exit_code": failures}],
+                "counts": {"passed": 3 - failures, "failed": failures, "total": 3, "skipped": 0},
+            }
+
+        context = {
+            "role": "tester", "code_access": "read-only", "review": review, "rules": ["validar"],
+            "tools": ["browser"], "skills": ["custom"], "sources": [{"text": "nota"}],
+            "acceptance": ["limite"], "instructions": ["Não alterar banco."], "reads": 1,
+            "checks": {"status": "passed", "base": side("failed", 1), "candidate": side("passed", 0),
+                       "differences": {"status": "fixed", "commands": ["fixed"],
+                                       "counts": {"total": 0, "passed": 1, "failed": -1, "skipped": 0}}},
+        }
+        self.packet = {"role": "tester", "code_access": "read-only", "context": context,
+                       "scope": ["m.py"], "responsibility": "testes", "revision": "abc"}
+
+    def test_brief_keeps_review_depth_and_instructions(self):
+        before = deepcopy(self.packet)
+        small = project(self.packet)
+        self.assertEqual(self.packet, before)
+        self.assertLess(len(json.dumps(small)), len(json.dumps(before)))
+        for name in ("role", "scope", "revision", "code_access", "responsibility"):
+            self.assertEqual(small[name], before[name])
+        for name in ("rules", "acceptance", "instructions", "tools", "skills", "sources"):
+            self.assertEqual(small["context"][name], before["context"][name])
+        proof = small["context"]["review"]
+        self.assertEqual(proof["depth"], "deep")
+        self.assertEqual((proof["base_failed"], proof["candidate_passed"], proof["skipped"]), (1, 3, 0))
+        self.assertNotIn("checks", small["context"])
+
+    def test_do_not_hide_partial_or_failed_checks(self):
+        for path, value in [
+            ("review.signal.reuse", False), ("review.signal.action", "investigate"),
+            ("review.scope_gaps", 1), ("review.complexity.unknown_files", 1),
+            ("review.review_paths", ["outro.py"]), ("checks.candidate.counts.skipped", 1),
+            ("checks.candidate.counts.total", 1), ("checks.status", "error"),
+            ("checks.candidate.commands", []), ("checks.base.commands", []),
+            ("checks.differences.commands", ["inconclusive"]), ("functional", {"status": "failed"}),
+            ("review.error", "indisponível"), ("checks.base", None), ("checks.new", "extra"),
+        ]:
+            with self.subTest(key=path):
+                packet = deepcopy(self.packet)
+                ctx = packet["context"]
+                parent = ctx
+                *fields, name = path.split(".")
+                for field in fields:
+                    parent = parent[field]
+                parent[name] = value
+                out = project(packet)["context"]
+                for field in ("checks", "review"):
+                    self.assertEqual(out[field], ctx[field])
+
+    def test_context_selection_is_explicit_and_requires_a_boolean(self):
+        item = dict(repo="r", outbox="o", index=0, state="s", team="t", instance="dev", result=PASSED)
+        with patch.object(reports, "_ticket", return_value="receipt"):
+            self.assertNotIn("--auto-context", reports.operation(item))
+            self.assertIn("--auto-context", reports.operation(dict(item, auto_context=True)))
+            with self.assertRaises(ValueError):
+                reports.operation(dict(item, auto_context="false"))
+
+
+class BriefCommandTests(BatchFixture):
+    job = test_preflight.PreflightTests.job
+
+    def launch(self, *, prepare=True, direct=False, briefs=True):
+        self.state = self.lab / "state"
+        self.box = self.lab / "box"
+        args = ["coordinate", "--json", "--outbox", str(self.box), "--allow-edit"]
+        if prepare:
+            args.append("--prepare")
+        if briefs:
+            args.append("--worker-briefs")
+        body = json.dumps({"operations": [self.job(direct=direct)]})
+        with patch("sys.stdin", io.StringIO(body)), contextlib.redirect_stdout(io.StringIO()) as output:
+            rc = main(args)
+        self.assertNotIn("ticket", output.getvalue())
+        return rc
+
+    def test_outbox_does_not_replace_receipt_or_full_packet(self):
+        self.assertEqual(self.launch(), 0)
+        short = self.box / "0.worker.json"
+        self.assertEqual(stat.S_IMODE(short.stat().st_mode), 0o600)
+        self.assertEqual(json.loads(short.read_text()), project(json.loads((self.box / "0.packet.json").read_text())))
+        self.assertIn("ticket", (self.box / "0.json").read_text())
+        self.assertNotIn("ticket", short.read_text())
+
+    def test_default_still_uses_original_files(self):
+        self.assertEqual(self.launch(briefs=False), 0)
+        self.assertFalse((self.box / "0.worker.json").exists())
+
+    def test_no_extra_copy_of_direct_jobs(self):
+        self.assertEqual(self.launch(direct=True), 0)
+        self.assertTrue((self.box / "0.direct.json").exists())
+        self.assertFalse((self.box / "0.worker.json").exists())
+
+    def test_reject_before_reserving_without_prepare(self):
+        self.assertEqual(self.launch(prepare=False), 2)
+        self.assertFalse(self.state.exists())

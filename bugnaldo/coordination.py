@@ -20,6 +20,11 @@ def add_parser(actions, command):
         p.add_argument("--state", type=Path, required=True)
         if name == "orchestrate":
             run_cli.start_options(p)
+            p.add_argument(
+                "--direct",
+                action="store_true",
+                help="permitir ao coordenador assumir uma única implementação econômica elegível",
+            )
         else:
             run_cli.report_options(p)
             from . import tester
@@ -126,6 +131,10 @@ def run(a, repo, home, load_team):
         if a.command == "advance"
         else (None, None, [], [])
     )
+    if getattr(a, "direct", False) and not (
+        a.mode in ("auto", "economic") and a.reserve and a.allow_edit and a.brief
+    ):
+        raise ValueError("Use --direct com --mode auto ou economic, --reserve, --brief e --allow-edit.")
     chain_requested = bool(getattr(a, "chain", False))
     if not chain_requested and any(chain_values):
         raise ValueError("Use --chain para informar uma próxima tarefa.")
@@ -283,6 +292,7 @@ def _require_final_report(a, repo, home, team, path):
         result={"outcome": a.outcome, "summary": a.summary, "evidence": a.evidence},
         counts=counts,
         actual_model=a.model,
+        usage_session=bool(getattr(a, "usage_session", None)),
     )
     if any(row["status"] != "passed" for row in clone["steps"].values()):
         raise ValueError("O relato não encerra todos os gates desta tarefa.")
@@ -314,6 +324,8 @@ def human(data):
     if reservation := data.get("reservation"):
         print("Reserva ·", reservation["packet"]["id"], "· ticket do coordenador", reservation["ticket"])
         print(json.dumps(reservation["packet"], ensure_ascii=False, separators=(",", ":")))
+        if reservation.get("resume_instance"):
+            print("QA disponível para retomada ·", reservation["resume_instance"])
         if reservation.get("routing"):
             print("Roteamento ·", reservation["routing"])
     next_action.human(data["next"])

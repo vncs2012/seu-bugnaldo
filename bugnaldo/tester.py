@@ -14,12 +14,22 @@ def options(parser):
         metavar="ARGV",
         help="comando autorizado em array JSON, executado no HEAD e no candidato",
     )
+    parser.add_argument(
+        "--qa-test",
+        action="append",
+        default=[],
+        metavar="ARGV",
+        help="testes funcionais autorizados em ordem de critério, além da suíte técnica",
+    )
     parser.add_argument("--review-timeout", type=int, default=60, help="segundos por teste")
 
 
 def validate(a):
     if a.tester_plan and getattr(a, "chain", False):
         raise ValueError("Não combine --chain com --tester-plan.")
+    functional = getattr(a, "qa_test", [])
+    if functional and (not a.tester_plan or not a.review_test or len(functional) > 8):
+        raise ValueError("Use até 8 --qa-test com --tester-plan e --review-test.")
     if not a.tester_plan:
         if a.review_test or a.review_timeout != 60:
             raise ValueError("Use --tester-plan para configurar testes.")
@@ -27,7 +37,8 @@ def validate(a):
     if not a.reserve or not 1 <= a.review_timeout <= 300 or len(a.review_test) > 8:
         raise ValueError("Use --reserve, até 8 testes e prazo de 1 a 300 segundos.")
     a.commands = []
-    for raw in a.review_test:
+    a.functional_commands = []
+    for i, raw in enumerate([*a.review_test, *functional]):
         try:
             argv = json.loads(raw)
         except (ValueError, RecursionError):
@@ -39,7 +50,11 @@ def validate(a):
             or any(not isinstance(s, str) or not s or "\x00" in s for s in argv)
         ):
             raise ValueError("Informe --review-test como array JSON de argumentos.")
-        if argv not in a.commands:
+        if i >= len(a.review_test):
+            if argv in a.commands or argv in a.functional_commands:
+                raise ValueError("Use um teste funcional distinto da suíte e dos demais critérios.")
+            a.functional_commands.append(argv)
+        elif argv not in a.commands:
             a.commands.append(argv)
 
 
@@ -66,8 +81,13 @@ def prepare(a, repo, state, packet):
             review["recommendations"] = [x for x in review["recommendations"] if not x.startswith("reuse_")]
         review["signal"] = signal
         if a.compact:
-            for field in ("recommendations", "request_excerpts_on_demand", "rerun_checks"):
-                review.pop(field, None)
+            review.pop("request_excerpts_on_demand", None)
+            if signal["reuse"]:
+                review["recommendations"] = [
+                    item for item in review["recommendations"] if item.startswith("reuse_")
+                ]
+            else:
+                review.pop("recommendations", None)
     if checks is not None:
         if a.compact:
             for side in ("base", "candidate"):
@@ -77,6 +97,10 @@ def prepare(a, repo, state, packet):
                 ]
             checks["differences"]["commands"] = [item["status"] for item in checks["differences"]["commands"]]
         context["checks"] = checks
+    if getattr(a, "functional_commands", None):
+        from .functional import assess
+
+        assess(a, repo, state, packet)
     if snapshot(repo, packet["scope"])["revision"] != packet["revision"]:
         raise ValueError("Checkout alterado durante os testes. Descarte as evidências.")
 

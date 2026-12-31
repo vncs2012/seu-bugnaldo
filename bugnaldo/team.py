@@ -11,6 +11,7 @@ MODES = ("economic", "balanced", "rigorous")
 POLICIES = ("complete", "only", "independent", "choose")
 SLUG = re.compile(r"[a-z][a-z0-9_-]{0,31}")
 AGENT = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,95}")
+VERIFY_INSTRUCTION = "Valide as regras do projeto sem alterar a implementação."
 DEFAULTS = (
     ("dev", "Implementar o menor ajuste que atende ao pedido e testar a mudança.", "develop"),
     ("tester", "Comparar testes da base e da mudança e identificar regressões.", "test"),
@@ -185,6 +186,7 @@ def compose(repo: Path, config: dict, resources: list[dict], stack: list[str], *
         "business",
         "rules",
         "knowledge",
+        "vocabulary",
         "required",
         "roles",
         "bindings",
@@ -203,7 +205,7 @@ def compose(repo: Path, config: dict, resources: list[dict], stack: list[str], *
                     "Confirme as tecnologias detectadas antes de agir: " + ", ".join(stack) + "."
                 )
             if key in ("qa", "reviewer"):
-                instructions.append("Valide as regras do projeto sem alterar a implementação.")
+                instructions.append(VERIFY_INSTRUCTION)
             roles.append(
                 {"id": key, "mission": mission, "capabilities": [capability], "instructions": instructions}
             )
@@ -244,6 +246,14 @@ def compose(repo: Path, config: dict, resources: list[dict], stack: list[str], *
         "required": required,
         "knowledge": _knowledge(config.get("knowledge", []), ids, None if defer_notes else repo),
     }
+    if "vocabulary" in config:
+        from . import vocabulary
+
+        if "project" not in config:
+            raise ValueError("Use a entrevista ou revise a equipe para confirmar expressões neste checkout.")
+        entries = vocabulary.validate(config["vocabulary"], team["knowledge"])
+        if entries:
+            team["vocabulary"] = entries
     if "model_policy" in config:
         from .policy import catalog
 

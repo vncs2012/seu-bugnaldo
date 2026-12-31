@@ -3,7 +3,7 @@
 import re
 from pathlib import Path
 
-from . import planning, symbols
+from . import planning, symbols, vocabulary
 from .workspace import SECRET, clean
 
 _MAX_RESULTS = 12
@@ -125,6 +125,8 @@ def excerpts(repo: Path, team: dict, role: str, query: str, *, limit: int = 2000
     phrase = _VERB.sub("", planning._normalized(query[:4096])).strip()
     terms = _terms(phrase)
     candidates = []
+    notes = []
+    use_terms = any(role in v["roles"] for v in team.get("vocabulary", []))
     incomplete = False
     reads = 0
     if terms:
@@ -145,10 +147,27 @@ def excerpts(repo: Path, team: dict, role: str, query: str, *, limit: int = 2000
                 if SECRET.search(topic) or not topic.isprintable()
                 else planning._safe_text(topic)
             )
-            candidates.extend(_candidates(note, path, topic, terms, phrase))
+            if use_terms:
+                notes.append({"path": path, "topic": topic, "text": note})
+            else:
+                candidates.extend(_candidates(note, path, topic, terms, phrase))
 
     result["reads"] = reads
     result["incomplete"] = incomplete
+    try:
+        match = vocabulary.resolve(repo, team, role, query, notes) if use_terms else None
+    except vocabulary.ConfirmationRequired:
+        result.update(needs_confirmation=True, incomplete=True)
+    else:
+        if match:
+            candidates.append(
+                ((), match["path"], match["start_line"], match["end_line"], match["topic"], match["text"])
+            )
+        elif use_terms:
+            for note in notes:
+                candidates.extend(_candidates(note["text"], note["path"], note["topic"], terms, phrase))
+            if not candidates:
+                result["needs_confirmation"] = True
     if planning._bytes(result) > limit:
         raise ValueError("O limite não comporta os contadores da busca.")
     for _, path, start, end, topic, snippet in sorted(candidates):
@@ -195,7 +214,9 @@ def human(data: dict) -> None:
         if not data["sources"]:
             print("Nenhum trecho selecionado.")
         print(f"Leituras · {data['reads']} | Notas sem trecho · {data['sources_omitted']}")
-        if data["incomplete"]:
+        if data.get("needs_confirmation"):
+            print(vocabulary.ConfirmationRequired())
+        elif data["incomplete"]:
             print("A busca ficou incompleta por restrição de leitura ou de tamanho.")
         if data["truncated"]:
             print("Há trechos adicionais fora do resultado.")

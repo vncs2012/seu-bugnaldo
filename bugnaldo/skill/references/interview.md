@@ -11,6 +11,8 @@ Converse em português e avance uma pergunta por vez. Comece com um diagnóstico
 3. Explique o que muda entre **completar**, usar **só existentes**, montar um time **independente** e **escolher vínculos**. Mostre quem seria reaproveitado, proposto ou ficaria pendente. Explique o modo de validação sugerido e pergunte quem deve participar de toda tarefa. A entrevista aceita, por exemplo, “equilibrado”, “nenhum” e “desenvolvimento e QA”.
 4. No terminal, use `/corrigir chave=valor` para rever uma resposta e `/pausa` para interromper. Para retomar, indique o mesmo checkout, o mesmo `--draft` e `--resume`. Ao trocar a nota, confirme de novo quem pode lê-la.
 
+Após `knowledge` e `readers` na mesma conversa, use `--set 'vocabulary=4:desfazer venda'` só se a pessoa autorizou reusar a expressão para a linha 4. Separe pares por `|`. Em equipe salva, `team refine --role dev --note docs/pedidos.md --vocabulary '4:desfazer venda'` substitui os pares daquele papel na nota. Mantenha o glossário local.
+
 ## Modelos opcionais
 
 Ofereça configurar modelos ou manter o padrão do cliente. Para configurar, acrescente `--models` à entrevista, inclusive ao retomar um rascunho antigo. Com um catálogo local aprovado, use `--models "$CATALOGO"`. Se a pessoa já tem uma equipe, use `team models --team "$EQUIPE"` com as mesmas opções de rascunho, respostas e saída em outro arquivo. Os detalhes ficam no [roteiro de modelos](models.md).

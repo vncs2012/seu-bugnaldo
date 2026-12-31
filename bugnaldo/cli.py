@@ -32,6 +32,9 @@ def parser():
             p.add_argument("--codex-home", type=Path, help="catálogo de origem para leitura")
         return p
 
+    from . import coordinate
+
+    coordinate.add_parser(actions)
     command(actions, "doctor", "Verificar instalação e recursos locais")
     command(actions, "self-test", "Ensaiar entrevista, equipe, execução e custos em diretório temporário")
     command(actions, "inspect", "Examinar estrutura, tecnologias e testes sugeridos")
@@ -97,6 +100,7 @@ def parser():
         cmd.add_argument("--risk", choices=["auto", "low", "normal", "high"], default="auto")
         if name == "plan":
             planning.mode_option(cmd)
+            cmd.add_argument("--adaptive-qa", action="store_true", help="prever QA funcional condicional")
             cmd.add_argument(
                 "--lean", action="store_true", help="usar autoteste em alteração simples de baixo risco"
             )
@@ -215,6 +219,10 @@ def _load(a, repo, home, *, data=None):
 
 
 def run(a):
+    if a.command == "coordinate":
+        from . import coordinate
+
+        return coordinate.run(a, parser(), run)
     if a.command == "doctor":
         return {"version": __version__, **discovery.doctor()}
     if a.command == "self-test":
@@ -293,7 +301,22 @@ def run(a):
             raise ValueError("O limite deve estar entre 1 e 65536 bytes.")
         store = usage.input_path(a.memory, repo, home) if a.memory else None
         return {"block": brief.context(team, plan, a.role, repo, a.limit, focus=a.focus, store=store)}
-    return {**plan, **policy.preview(policy.load(a, repo, home, team), plan)}
+    config = policy.load(a, repo, home, team)
+    if a.adaptive_qa:
+        from .functional import configure
+
+        configure(
+            team,
+            {
+                "adaptive_qa": True,
+                "mode": a.mode,
+                "policy": config,
+                "accept": strings(a.accept),
+                "scope": plan_options.get("scope", []),
+            },
+            plan,
+        )
+    return {**plan, **policy.preview(config, plan)}
 
 
 def _access(value):
@@ -464,6 +487,9 @@ def main(argv=None):
         data = run(a)
         evidence_failed = a.command == "evidence" and evidence.failed(data)
         if a.json:
+            # A equipe persistida é local. Não reenviar os vínculos na conversa.
+            if isinstance(data.get("team"), dict) and "vocabulary" in data["team"]:
+                data = dict(data, team={k: v for k, v in data["team"].items() if k != "vocabulary"})
             if getattr(a, "compact", False):
                 data = {"usage": usage.compact, "evidence": evidence.compact}.get(a.command, _compact)(data)
             print(
@@ -475,7 +501,7 @@ def main(argv=None):
             human(a.command, data)
         if evidence_failed or data.get("reservation_error") or data.get("chain_error"):
             return 1
-        if a.command == "batch" and data.get("failed"):
+        if a.command in ("batch", "coordinate") and data.get("failed"):
             return 1
         if a.command == "run" and a.operation == "codex" and data.get("outcome") != "passed":
             return 1

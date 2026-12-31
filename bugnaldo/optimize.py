@@ -2,7 +2,7 @@
 
 import re
 
-from . import knowledge, planning, symbols
+from . import knowledge, planning, symbols, vocabulary
 from .workspace import SECRET, clean
 
 # Preserve integralmente notas com sinais de normas ou estruturas em que um fragmento
@@ -50,7 +50,7 @@ def _notes(repo, team, role, prior_reads):
     return notes, reads, len(topics)
 
 
-def _passages(note, terms):
+def _passages(note, terms, confirmed_line=None):
     lines = re.split(r"\r\n|\r|\n", note["text"])
     passages = []
     matched = False
@@ -61,7 +61,7 @@ def _passages(note, terms):
         if start < end:
             value = "\n".join(lines[start:end])
             folded = planning._normalized(value)
-            relevant = bool(terms & knowledge._terms(folded))
+            relevant = start + 1 == confirmed_line or bool(terms & knowledge._terms(folded))
             matched |= relevant
             if relevant or _NORMATIVE.search(folded) or _LIST.search(folded):
                 passages.append(dict(note, text=value, start_line=start + 1, end_line=end))
@@ -69,11 +69,12 @@ def _passages(note, terms):
     return passages, matched
 
 
-def _focused(notes, terms):
+def _focused(notes, terms, match=None):
     picked = []
     matched = False
     for note in notes:
-        passages, note_matched = _passages(note, terms)
+        line = match["start_line"] if match and match["path"] == note["path"] else None
+        passages, note_matched = _passages(note, terms, line)
         matched |= note_matched
         heading = planning._normalized(note["path"] + " " + note["topic"])
         if (
@@ -138,7 +139,9 @@ def context(team, plan, role, repo, limit, *, store=None, checklist=None, audit_
     base["reads"] = reads
     incomplete = len(notes) < total
     full = _candidate(base, notes, total, incomplete=incomplete)
-    selected = _focused(notes, terms)
+    # O aceite continua na busca literal. Só o pedido pode ativar uma expressão confirmada.
+    match = vocabulary.resolve(repo, team, role, plan["task"], notes)
+    selected = _focused(notes, terms, match)
     focused = None if selected is None else _candidate(base, selected, total, incomplete=incomplete)
     full_bytes = planning._bytes(full)
     focused_bytes = planning._bytes(focused) if focused is not None else None

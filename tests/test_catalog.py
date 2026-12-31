@@ -45,6 +45,7 @@ class CatalogTests(unittest.TestCase):
         (fixture / "skill/references/integration.md").write_text("Integração de exemplo.\n")
         (fixture / "skill/references/delivery.md").write_text("Entrega de exemplo.\n")
         (fixture / "skill/references/models.md").write_text("Modelos de exemplo.\n")
+        (fixture / "skill/references/queue.md").write_text("Fila pronta.\n")
         self.enterContext(patch.object(catalog, "__file__", str(fixture / "catalog.py")))
 
     def test_preview_install_idempotence_and_revert(self):
@@ -100,7 +101,7 @@ class CatalogTests(unittest.TestCase):
         self.assertFalse(guide.exists())
 
     def test_upgrades_from_batch_catalog_and_preserves_profiles(self):
-        with patch.object(catalog, "_SKILL_FILES", catalog._SKILL_FILES[:-3]):
+        with patch.object(catalog, "_SKILL_FILES", catalog._SKILL_FILES[:-4]):
             catalog.apply(self.destination, self.team)
         profile = self.profile.read_bytes()
         guide = self.skill.parent / "references/integration.md"
@@ -112,7 +113,7 @@ class CatalogTests(unittest.TestCase):
         self.assertFalse(guide.exists())
 
     def test_adds_delivery_guide_to_05_without_changing_agents(self):
-        with patch.object(catalog, "_SKILL_FILES", catalog._SKILL_FILES[:-2]):
+        with patch.object(catalog, "_SKILL_FILES", catalog._SKILL_FILES[:-3]):
             catalog.apply(self.destination, self.team)
         before = self.profile.read_bytes()
         guide = self.skill.parent / "references/delivery.md"
@@ -124,7 +125,7 @@ class CatalogTests(unittest.TestCase):
         self.assertFalse(guide.exists())
 
     def test_adds_policy_guide_to_06_and_preserves_the_existing_agent(self):
-        with patch.object(catalog, "_SKILL_FILES", catalog._SKILL_FILES[:-1]):
+        with patch.object(catalog, "_SKILL_FILES", catalog._SKILL_FILES[:-2]):
             catalog.apply(self.destination, self.team)
         before = self.profile.read_bytes()
         guide = self.skill.parent / "references/models.md"
@@ -132,6 +133,18 @@ class CatalogTests(unittest.TestCase):
         catalog.apply(self.destination, self.team)
         self.assertEqual(before, self.profile.read_bytes())
         self.assertTrue(guide.exists())
+        catalog.revert(self.destination, self.project)
+        self.assertFalse(guide.exists())
+
+    def test_queue_guide_upgrades_previous_catalog_and_preserves_profiles(self):
+        with patch.object(catalog, "_SKILL_FILES", catalog._SKILL_FILES[:-1]):
+            catalog.apply(self.destination, self.team)
+        guide = self.skill.parent / "references/queue.md"
+        self.assertFalse(guide.exists())
+        original = self.profile.read_bytes()
+        catalog.apply(self.destination, self.team)
+        self.assertTrue(guide.read_text().startswith("Fila pronta."))
+        self.assertEqual(original, self.profile.read_bytes())
         catalog.revert(self.destination, self.project)
         self.assertFalse(guide.exists())
 

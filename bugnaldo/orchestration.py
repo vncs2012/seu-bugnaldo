@@ -1,9 +1,8 @@
 """Coordenação por tarefa. O cliente confirma as instâncias e autorizações."""
 
-import re
 import secrets
 
-from . import planning, policy, usage
+from . import functional, planning, policy, qa_reuse, usage
 from .brief import context as build_context
 from .revision import digest, snapshot, validate_scope
 from .team import strings
@@ -11,6 +10,8 @@ from .workspace import clean
 
 
 def _plan(team, request):
+    if "reuse_qa" in request and (request["reuse_qa"] is not True or not request.get("mode")):
+        raise ValueError("Use --reuse-qa com --mode.")
     plan = planning.plan(
         team,
         clean(request["task"], 2000),
@@ -28,6 +29,10 @@ def _plan(team, request):
         raise ValueError("A implementação exige --scope com cada arquivo autorizado.")
     if not 1 <= request["parallel"] <= 3 or not 1 <= request["limit"] <= 65536:
         raise ValueError("Use de 1 a 3 instâncias e limite de 1 a 65536 bytes.")
+    if request.get("reuse_qa"):
+        plan["reuse_qa"] = plan["risk"] == "normal" and plan["adaptive"]["effective"] == "balanced"
+    if "adaptive_qa" in request:
+        functional.configure(team, request, plan)
     return plan
 
 
@@ -47,6 +52,10 @@ def schedule(plan):
             "depends_on": barriers,
             "phase": step.get("phase"),
         }
+        if step.get("phase") == "conditional":
+            layout[key]["depends_on"] = [*barriers, f"s{i-1}"]
+        if plan.get("reuse_qa") and step.get("phase") == "validation" and access == "read-only":
+            layout[key]["reuse_qa"] = True
         if step.get("phase") == "preparation" or access == "scoped-edit":
             barriers = [key]
     return layout
@@ -104,7 +113,6 @@ def restore(team, state):
             or not snap["revision"]
         ):
             raise ValueError("Estado incompatível com o plano.")
-        instances = set()
         for key, row in rows.items():
             phase = row["status"]
             if phase not in ("pending", "running", "passed", "blocked", "failed"):
@@ -117,11 +125,15 @@ def restore(team, state):
                 if row["revision"] != snap["revision"] or not row["ticket"]:
                     raise ValueError("Reserva inválida.")
             elif phase != "pending":
-                if checked_result(row["result"])["outcome"] != phase or row["instance"] in instances:
+                if checked_result(row["result"])["outcome"] != phase:
                     raise ValueError("Relato inconsistente.")
-                instances.add(row["instance"])
                 if layout[key]["phase"] != "preparation" and row["revision"] != snap["revision"]:
                     raise ValueError("Relato de outra revisão.")
+        for row in state["history"]:
+            if row["status"] != "running" and checked_result(row["result"])["outcome"] != row["status"]:
+                raise ValueError("Relato inconsistente no histórico.")
+        qa_reuse.validate_instances(state, layout)
+        functional.validate(state, layout)
         return plan, layout
     except (KeyError, TypeError, AttributeError, IndexError):
         raise ValueError("Formato de execução inválido.") from None
@@ -254,7 +266,9 @@ def reserve(
     single = dict(plan, steps=[info])
     limit = state["request"]["limit"]
     checklist = None
-    if info["phase"] == "validation":
+    if info["phase"] == "conditional":
+        checklist = plan["acceptance"]
+    elif info["phase"] == "validation":
         prep = next(k for k, s in layout.items() if s["phase"] == "preparation" and s["role"] == role)
         checklist = state["steps"][prep]["result"]["evidence"]
     if info["code_access"] == "scoped-edit" and state.get("correction"):
@@ -293,37 +307,81 @@ def reserve(
         "metrics": metrics,
         "revision": current["revision"],
     }
+    if not state["history"] and (
+        preparation := qa_reuse.compatible_preparation(state, layout, key, state["steps"][key])
+    ):
+        state["steps"][key]["resume_instance"] = audit["resume_instance"] = preparation["instance"]
     if config:
         audit["budget"] = policy.balance(state)
     return {"packet": packet, "ticket": ticket, "channel": channel, **audit}
 
 
 def report(
-    state, layout, current, *, ticket, instance, result, internal=False, counts=None, actual_model=None
+    state,
+    layout,
+    current,
+    *,
+    ticket,
+    instance,
+    result,
+    internal=False,
+    counts=None,
+    actual_model=None,
+    usage_session=False,
 ):
     rows = state["steps"]
     key = next((k for k, r in rows.items() if r.get("ticket") == ticket and r["status"] == "running"), None)
     if not key or (rows[key]["channel"] == "codex-exec") != internal:
         raise ValueError("Reserva inexistente, encerrada ou pertencente a outro executor.")
     instance = clean(instance, 150)
-    if not re.fullmatch(r"[a-zA-Z0-9_./:-]+", instance):
+    if not qa_reuse.valid_instance(instance):
         raise ValueError("Use o identificador da instância do cliente.")
+    reservation = rows[key]
+    preparation = None
     if any(r.get("instance") == instance for r in [*rows.values(), *state["history"]]):
-        raise ValueError("Use uma instância independente, inclusive entre roteiro e validação.")
+        if not state["history"] and reservation.get("resume_instance") == instance:
+            preparation = qa_reuse.compatible_preparation(state, layout, key, reservation)
+        if (
+            not preparation
+            or current != state["snapshot"]
+            or reservation["revision"] != current["revision"]
+            or preparation["instance"] != instance
+            or actual_model != preparation["metrics"]["actual_model"]
+            or sum(r.get("instance") == instance for r in rows.values()) != 1
+        ):
+            raise ValueError(
+                "Use uma instância independente ou confirme o modelo do roteiro para a retomada."
+            )
     result = checked_result(result)
-    metrics = usage.finish(rows[key], counts, internal=internal)
+    if preparation and usage_session:
+        counts = qa_reuse.delta(preparation, counts)
+    metrics = usage.finish(reservation, counts, internal=internal)
+    if usage_session and "usage" in metrics and state["request"].get("reuse_qa"):
+        metrics["usage_source"] = "session"
     if actual_model is not None:
         policy.record(state["request"].get("policy", {}), metrics, actual_model=actual_model)
     if layout[key]["code_access"] == "scoped-edit":
         state["snapshot"] = current
-    rows[key] = {
+    finished = {
+        **({"functional": reservation["functional"]} if "functional" in reservation else {}),
         "status": result["outcome"],
         "revision": current["revision"],
         "instance": instance,
-        "channel": rows[key]["channel"],
+        "channel": reservation["channel"],
         "metrics": metrics,
         "result": result,
+        **({"resume_instance": instance} if preparation else {}),
     }
+    if update := functional.local_result(state, layout, key, finished):
+        target, record = update
+        if (
+            rows[target]["status"] != "pending"
+            or record["instance"] == instance
+            or any(item.get("instance") == record["instance"] for item in rows.values())
+        ):
+            raise ValueError("Identidade ou etapa de QA local indisponível.")
+        rows[target] = record
+    rows[key] = finished
     return key
 
 
@@ -335,5 +393,8 @@ def retry(state, key, stopped):
         raise ValueError("Após parar a instância, confirme com --stopped para invalidar a reserva.")
     if len(state["history"]) >= 32:
         raise ValueError("Limite de tentativas atingido. Revise o plano.")
+    for active in state["steps"].values():
+        if active["status"] == "running":
+            active.pop("resume_instance", None)
     state["history"].append({"id": key, **{k: v for k, v in row.items() if k != "ticket"}})
     state["steps"][key] = {"status": "pending"}
