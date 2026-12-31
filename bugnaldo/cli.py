@@ -355,7 +355,7 @@ def _installation(data):
         if item["action"] != "unchanged":
             print(item["action"], item["path"])
     if not data["dry_run"] and data["status"] in ("installed", "updated", "current"):
-        print("No Codex, use $seu-bugnaldo-publico. Mantenha bugnaldo no PATH.")
+        print("No Codex, use $seu-bugnaldo. Mantenha bugnaldo no PATH.")
 
 
 def human(cmd, data):

@@ -1,5 +1,5 @@
 ---
-name: seu-bugnaldo-publico
+name: seu-bugnaldo
 description: Monte ou revise uma equipe de desenvolvimento, entreviste o usuário e coordene tarefas por etapas no Codex com a CLI Bugnaldo.
 ---
 

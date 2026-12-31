@@ -32,7 +32,9 @@ bugnaldo install
 
 Keep `bugnaldo` on the `PATH` available to Codex. If the shell cannot find the CLI, follow uv’s instructions to add its executable directory to your `PATH` and reopen your terminal.
 
-In Codex, type **`$seu-bugnaldo-publico`** and ask “Explore this project and help me build my team.” Restart the client if the skill does not appear. The installer copies the skill and its guides to `.agents/skills/seu-bugnaldo-publico/`. Git can see these files, so review them before committing. Existing agents and Codex settings stay untouched.
+In Codex, type **`$seu-bugnaldo`** and ask “Explore this project and help me build my team.” Restart the client if the skill does not appear. The installer copies the skill and its guides to `.agents/skills/seu-bugnaldo-publico/`. Git can see these files, so review them before committing. Existing agents and Codex settings stay untouched.
+
+If you installed the previous version, refresh the CLI and run `bugnaldo update` in the project or `bugnaldo update --global` for your user. The original directory is reused to avoid creating a second copy.
 
 | Goal | Command |
 | --- | --- |

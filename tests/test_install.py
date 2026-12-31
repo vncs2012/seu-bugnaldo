@@ -34,7 +34,7 @@ class InstallTests(unittest.TestCase):
         self.assertEqual(self.call("doctor", "--project")["installation"]["status"], "absent")
         self.assertFalse((self.repo / ".agents").exists())
         self.assertEqual(self.call("install", "--codex")["status"], "installed")
-        self.assertIn("name: seu-bugnaldo-publico", self.skill.read_text())
+        self.assertEqual(self.skill.read_text().splitlines()[1], "name: seu-bugnaldo")
         for path in catalog._SKILL_FILES:
             self.assertTrue((self.target / path).is_file())
         self.assertEqual(self.call("install", "--project")["status"], "current")

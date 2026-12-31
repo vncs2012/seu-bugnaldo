@@ -32,7 +32,9 @@ bugnaldo install
 
 Mantenha `bugnaldo` no `PATH` do Codex. Se o terminal não encontrar a CLI, siga a orientação do uv para adicionar a pasta de executáveis ao `PATH` e reabra o terminal.
 
-No Codex, digite **`$seu-bugnaldo-publico`** e peça “Conheça este projeto e monte meu time”. Se a skill não aparecer, reinicie o cliente. A instalação copia a skill e seus guias para `.agents/skills/seu-bugnaldo-publico/`. Os arquivos ficam visíveis ao Git. Confira antes de incluí-los em um commit. Os agentes existentes e a configuração do Codex ficam intactos.
+No Codex, digite **`$seu-bugnaldo`** e peça “Conheça este projeto e monte meu time”. Se a skill não aparecer, reinicie o cliente. A instalação copia a skill e seus guias para `.agents/skills/seu-bugnaldo-publico/`. Os arquivos ficam visíveis ao Git. Confira antes de incluí-los em um commit. Os agentes existentes e a configuração do Codex ficam intactos.
+
+Se já instalou a versão anterior, atualize a CLI e execute `bugnaldo update` no projeto ou `bugnaldo update --global` no perfil pessoal. A pasta original é mantida para evitar uma segunda cópia.
 
 | Objetivo | Comando |
 | --- | --- |

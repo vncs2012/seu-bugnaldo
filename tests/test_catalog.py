@@ -38,7 +38,7 @@ class CatalogTests(unittest.TestCase):
         self.manifest = self.destination / ".seu-bugnaldo-publico.json"
         fixture = self.lab / "pacote"
         (fixture / "skill/references").mkdir(parents=True)
-        (fixture / "skill/SKILL.md").write_text("---\nname: seu-bugnaldo-publico\n---\n")
+        (fixture / "skill/SKILL.md").write_text("---\nname: seu-bugnaldo\n---\n")
         (fixture / "skill/references/interview.md").write_text("Entrevista de exemplo.\n")
         (fixture / "skill/references/run.md").write_text("Execução de exemplo.\n")
         (fixture / "skill/references/batch.md").write_text("Lotes de exemplo.\n")
