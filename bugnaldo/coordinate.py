@@ -1,5 +1,6 @@
 """Agrupa chamadas independentes do coordenador sem criar processos de IA."""
 
+import argparse
 import contextlib
 import io
 import json
@@ -17,7 +18,8 @@ def add_parser(actions):
     )
     p.add_argument("--json", action="store_true", required=True, help="resposta JSON por operação")
     p.add_argument(
-        "--worker-briefs", action="store_true", help="gerar também N.worker.json para cada delegação privada"
+        "--worker-briefs", action=argparse.BooleanOptionalAction,
+        help="gerar N.worker.json para delegação por referência (padrão de --prepare)",
     )
     p.add_argument("--outbox", type=Path, help="salvar recibos e pacotes em pasta privada nova")
     p.add_argument(
@@ -118,7 +120,8 @@ def _prepare(a, parser, operations):
 
 def run(a, parser, execute, *, stream=None):
     """Cada estado conserva seu lock e seu resultado, inclusive em sucesso parcial."""
-    if a.worker_briefs and not a.prepare:
+    worker_briefs = a.prepare if a.worker_briefs is None else a.worker_briefs
+    if worker_briefs and not a.prepare:
         raise ValueError("Use --worker-briefs com --prepare e --outbox.")
     if (a.first_message or a.reports) and not a.prepare:
         raise ValueError("Use --first-message ou --reports com --prepare.")
@@ -145,7 +148,7 @@ def run(a, parser, execute, *, stream=None):
         if directory:
             try:
                 agenda.save(directory, idx, result, selective=a.selective)
-                if a.worker_briefs and result.get("reservation") and result.get("decision", {}).get("action") != "direct":
+                if worker_briefs and result.get("reservation") and result.get("decision", {}).get("action") != "direct":
                     from .worker_brief import project
                     from .workspace import write_json
 
@@ -169,6 +172,8 @@ def run(a, parser, execute, *, stream=None):
         if a.prepare:
             from . import preflight
 
-            return preflight.finish(directory, queue, parsed, results, first_message=a.first_message)
+            return preflight.finish(
+                directory, queue, parsed, results, first_message=a.first_message, worker_briefs=worker_briefs
+            )
         return queue
     return {"results": results, "failed": failed}

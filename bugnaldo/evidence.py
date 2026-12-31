@@ -48,13 +48,13 @@ def _report(status, code=None, output="", *, truncated=False):
     return {"status": status, "exit_code": code, "output": output, "truncated": truncated}
 
 
-def _capture(argv, repo, env, timeout, limit=_OUTPUT_LIMIT):
+def _capture(argv, repo, env, timeout, limit=_OUTPUT_LIMIT, *, stdin=subprocess.DEVNULL):
     with (
         subprocess.Popen(
             argv,
             cwd=repo,
             env=env,
-            stdin=subprocess.DEVNULL,
+            stdin=stdin,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             start_new_session=True,

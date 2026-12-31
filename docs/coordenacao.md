@@ -250,9 +250,17 @@ O guia cobre apenas a fila corrente. O cliente conserva os vínculos entre índi
 
 ### Delegar com mensagens menores
 
-Use `--worker-briefs` com `coordinate --prepare --outbox` para gerar também `N.worker.json` por etapa delegada. O cliente pode enviar esse arquivo ao agente e conservar o pacote completo para consulta. Mantenha o recibo `N.json` privado. O número `N` é o índice na operação. Os campos `start`, `queue` e `direct` são listas desses índices. Em cada delegação ou retomada, informe o diretório absoluto do projeto. Interrompa se não puder confirmar o diretório.
+`coordinate --prepare --outbox` ativa `--worker-briefs` por padrão, inclusive em `--reports`. Para o formato anterior, use `--no-worker-briefs` ou `worker_briefs=False` em `prepare_queue` e `advance_queue`. A opção não afeta tarefas diretas.
 
-Para o tester, `review.reuse=true` resume uma comparação válida da mesma revisão, com escopo coberto e sem testes pulados. Confira o diff e os critérios de aceite mesmo assim. Se houver falhas ou lacunas, examine a evidência completa. O pacote curto é opcional e não substitui a validação independente.
+O Python valida a reserva e a revisão e compara o resumo gravado com a projeção do pacote completo antes de liberar a fila. Cada item delegado ou retomado traz `ref` (nome relativo à saída privada) e `project` (identificador do checkout). O cliente mantém o vínculo do índice com a pasta absoluta autorizada. Confira `project` com `bugnaldo.workspace.project_id(repo)`, usando o objeto `Path` dessa pasta. Não use o identificador como autorização. Quando o vínculo divergir, interrompa o envio.
+
+Disponibilize ao auxiliar apenas o arquivo indicado em `ref`, por cópia individual ou canal privado. Evite conceder acesso à pasta de recibos. O coordenador pode encaminhar a referência sem carregar o conteúdo da missão. Quando o cliente executar a CLI de modo assíncrono, aguarde o término por evento ou com espera longa e limite de tempo. Não reenvie uma operação pendente.
+
+O arquivo `N.worker.json` contém o resumo da etapa. O cliente pode enviar esse arquivo ao agente e conservar o pacote completo para consulta. Mantenha o recibo `N.json` privado. O número `N` é o índice na operação. Os campos `start`, `queue` e `direct` são listas desses índices. Em cada delegação ou retomada, informe o diretório absoluto do projeto. Interrompa se não puder confirmar o diretório.
+
+Com escopo definido, encaminhe `navigation` junto da missão. Use os arquivos anexados e os caminhos autorizados, preservando as instruções aplicáveis. Comece por buscas específicas e amplie só diante de lacunas. O escopo de edição continua o mesmo.
+
+Para o tester, a combinação de `validation`, `context.review.reuse=true` e `context.review.rerun_checks=false` resume uma comparação válida da mesma revisão, com escopo coberto e sem testes pulados. Reutilize essa prova sem solicitar outra execução da mesma suíte ou de `git diff --check`. Confira o conteúdo do diff, faça uma revisão independente e teste casos adicionais. Se a revisão mudar, descarte a prova. Sem a decisão explícita consulte o original antes de prosseguir. Se houver falhas ou lacunas, examine a evidência completa. O pacote curto é opcional e não substitui a validação independente.
 
 ## Registrar resultados por recibo
 

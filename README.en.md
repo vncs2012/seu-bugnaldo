@@ -226,7 +226,7 @@ Local search returns the paragraph containing the rule. A phrase cannot grant ad
 | --- | --- |
 | You have several independent tasks | [`coordinate --prepare`](docs/coordenacao.md#preparar-no-python-antes-de-iniciar-o-coordenador) checks revisions and available slots. Start the coordinator only when `ready` is true. |
 | Your client can include the queue in its first message | [`--first-message`](docs/coordenacao.md#enviar-a-fila-na-primeira-mensagem) prepares the guide and queue. [`--reports`](docs/coordenacao.md#registrar-resultados-por-recibo) records results using local receipts. |
-| Queued agents need shorter assignments | [`--worker-briefs`](docs/coordenacao.md#delegar-com-mensagens-menores) creates a compact message for each delegated step. The full packet stays available for inspection. |
+| Queued agents need shorter assignments | [`--worker-briefs`](docs/coordenacao.md#delegar-com-mensagens-menores) — Enabled by default with `--prepare`. The queue points to a brief for each worker. Full packets remain available for review. Guides scoped lookups and reuse of verified tests on the same revision. |
 | A change is simple and low risk | [`--direct`](docs/coordenacao.md#execução-econômica-pelo-coordenador) lets the coordinator edit and test within the authorized scope when the plan allows it. |
 | Test evidence already exists | The [tester](docs/tester.md) can reuse valid comparisons for the same revision. [`--reuse-qa`](docs/coordenacao.md#retomar-o-qa) can resume the QA session. [`--adaptive-qa`](docs/coordenacao.md#qa-adaptativo-opcional) accepts functional tests for eligible tasks. |
 

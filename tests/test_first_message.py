@@ -172,6 +172,9 @@ class MessageTests(BatchFixture):
         self.assertNotIn(self.ticket(), str(self.send.call_args))
         first = json.loads(self.send.call_args.args[0])["queue"]["items"][0]
         self.assertEqual((first["role"], first["code_access"]), ("tester", "read-only"))
+        self.assertEqual(first["ref"], "0.worker.json")
+        self.assertEqual(first["project"], workspace.project_id(self.repo))
+        self.assertEqual(workspace.read_json(self.next_box / first["ref"])["role"], "tester")
         self.assertNotEqual(
             self.ticket(), workspace.read_json(self.next_box / "0.json")["reservation"]["ticket"]
         )

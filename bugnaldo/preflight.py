@@ -23,6 +23,7 @@ def _current(args, reservation):
         step = state["steps"].get(packet["id"])
         return bool(
             step
+            and state["project"] == workspace.project_id(repo)
             and step.get("status") == "running"
             and step.get("ticket") == reservation["ticket"]
             and packet["revision"] == step["revision"]
@@ -36,7 +37,24 @@ def _message(queue):
     return {"schema": 1, "guide": guide.read_text(encoding="utf-8").strip(), "queue": queue}
 
 
-def finish(directory, queue, parsed, results, *, first_message=False):
+def _references(directory, queue, parsed, results):
+    """Referências relativas ao lote privado. Não publique um arquivo trocado ou parcial."""
+    from .worker_brief import project
+
+    for item in queue["items"]:
+        if item["action"] not in ("delegate", "resume"):
+            continue
+        i = item["index"]
+        name = f"{i}.worker.json"
+        packet = results[i]["reservation"]["packet"]
+        saved = workspace.read_json(directory / name)
+        if json.dumps(saved, sort_keys=True) != json.dumps(project(packet), sort_keys=True):
+            raise ValueError("O resumo do agente diverge da reserva.")
+        item["ref"] = name
+        item["project"] = workspace.project_id(parsed[i].repo.expanduser())
+
+
+def finish(directory, queue, parsed, results, *, first_message=False, worker_briefs=False):
     """A saída pública sinaliza prontidão. O conteúdo fica no diretório privado."""
     blocked = [item["index"] for item in queue["items"] if item["action"] == "stop"]
     summary = {
@@ -62,6 +80,8 @@ def finish(directory, queue, parsed, results, *, first_message=False):
         return {**summary, "next": "stop", "error": "Confira os estados e revisões antes de retomar."}
     # Publicar o arquivo por último evita que o consumidor veja uma fila parcial.
     try:
+        if worker_briefs:
+            _references(directory, queue, parsed, results)
         if first_message:
             workspace.write_json(directory / "message.json", _message(queue), compact=True)
             summary["message_file"] = "message.json"
@@ -83,12 +103,13 @@ def prepare_queue(
     allow_edit=False,
     allow_tests=False,
     inline_direct=False,
+    worker_briefs=True,
     on_ready=None,
     on_message=None,
 ):
     """Prepare uma fila. on_ready recebe um caminho ou on_message recebe a mensagem JSON."""
     return _prepare(
-        "operations", operations, outbox, slots, allow_edit, allow_tests, inline_direct, on_ready, on_message
+        "operations", operations, outbox, slots, allow_edit, allow_tests, inline_direct, worker_briefs, on_ready, on_message
     )
 
 
@@ -100,16 +121,19 @@ def advance_queue(
     allow_edit=False,
     allow_tests=False,
     inline_direct=False,
+    worker_briefs=True,
     on_ready=None,
     on_message=None,
 ):
     """Registre resultados com os recibos locais e reserve as próximas etapas permitidas."""
     return _prepare(
-        "reports", reports, outbox, slots, allow_edit, allow_tests, inline_direct, on_ready, on_message
+        "reports", reports, outbox, slots, allow_edit, allow_tests, inline_direct, worker_briefs, on_ready, on_message
     )
 
 
-def _prepare(key, items, outbox, slots, allow_edit, allow_tests, inline_direct, on_ready, on_message):
+def _prepare(
+    key, items, outbox, slots, allow_edit, allow_tests, inline_direct, worker_briefs, on_ready, on_message
+):
     """Prepare uma rodada e, se pronta, notifique uma vez o cliente com o Path da fila.
 
     Somente o aplicativo escolhe a função de entrega. Se ela falhar, preserve
@@ -123,10 +147,11 @@ def _prepare(key, items, outbox, slots, allow_edit, allow_tests, inline_direct, 
         raise ValueError("Escolha apenas uma função de entrega, on_ready ou on_message.")
     if type(slots) is not int or not 0 <= slots <= 3:
         raise ValueError("Informe de 0 a 3 vagas.")
-    if any(type(v) is not bool for v in (allow_edit, allow_tests, inline_direct)):
+    if any(type(v) is not bool for v in (allow_edit, allow_tests, inline_direct, worker_briefs)):
         raise ValueError("As permissões precisam ser booleanas.")
     target = Path(outbox).expanduser().absolute()
     argv = ["coordinate", "--json", "--prepare", "--outbox", str(target), "--slots", str(slots)]
+    argv.append("--worker-briefs" if worker_briefs else "--no-worker-briefs")
     if key == "reports":
         argv.append("--reports")
     if on_message is not None:

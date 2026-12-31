@@ -45,7 +45,7 @@ def _empty_counts() -> dict:
     return {"total": None, "passed": None, "failed": None, "skipped": None}
 
 
-def _git(repo: Path, argv: list[str], *, limit: int = _GIT_OUTPUT_LIMIT) -> bytes:
+def _git(repo: Path, argv: list[str], *, limit: int = _GIT_OUTPUT_LIMIT, ids: bytes = b"") -> bytes:
     command = [
         "git",
         "--no-pager",
@@ -69,7 +69,14 @@ def _git(repo: Path, argv: list[str], *, limit: int = _GIT_OUTPUT_LIMIT) -> byte
         }
     )
     try:
-        code, output, truncated = evidence._capture(command, repo, env, 5, limit=limit)
+        if ids:
+            # A entrada em arquivo impede bloqueio entre os pipes de entrada e saída.
+            with tempfile.TemporaryFile() as source:
+                source.write(ids)
+                source.seek(0)
+                code, output, truncated = evidence._capture(command, repo, env, 15, limit=limit, stdin=source)
+        else:
+            code, output, truncated = evidence._capture(command, repo, env, 5, limit=limit)
     except (OSError, subprocess.TimeoutExpired):
         raise ValueError("git_failed") from None
     if code != 0 or truncated:
@@ -182,21 +189,43 @@ def _read_worktree(repo: Path, name: str) -> bytes | None:
         raise ValueError("unsafe_file") from None
 
 
-def _base_blob(repo: Path, object_id: str) -> bytes:
-    try:
-        size_raw = _git(repo, ["cat-file", "-s", object_id])
-        size = int(size_raw)
-    except (ValueError, TypeError):
-        raise ValueError("invalid_tree") from None
-    if size > _MAX_FILE_SIZE:
-        raise ValueError("file_too_large")
-    try:
-        data = _git(repo, ["cat-file", "blob", object_id], limit=_MAX_FILE_SIZE + 1)
-    except ValueError:
-        raise ValueError("invalid_tree") from None
-    if len(data) > _MAX_FILE_SIZE:
-        raise ValueError("file_too_large")
-    return data
+def _base_blobs(repo: Path, entries: dict[str, tuple[str, str]]):
+    """Duas consultas locais por árvore. Valide os limites antes de solicitar o conteúdo."""
+    if not entries:
+        return
+    objects = [oid.encode("ascii") for _, oid in entries.values()]
+    if any(not re.fullmatch(rb"[0-9a-f]{40}|[0-9a-f]{64}", oid) for oid in objects):
+        raise ValueError("invalid_tree")
+    ids = b"".join(oid + b"\n" for oid in objects)
+    headers = _git(repo, ["cat-file", "--batch-check"], ids=ids).splitlines(keepends=True)
+    if len(headers) != len(objects):
+        raise ValueError("invalid_tree")
+    sizes = []
+    total = 0
+    for oid, header in zip(objects, headers, strict=True):
+        prefix = oid + b" blob "
+        if not header.startswith(prefix) or not re.fullmatch(rb"[0-9]{1,20}\n", header[len(prefix):]):
+            raise ValueError("invalid_tree")
+        size = int(header[len(prefix):])
+        if size > _MAX_FILE_SIZE:
+            raise ValueError("file_too_large")
+        total += size
+        if total > _MAX_TREE_SIZE:
+            raise ValueError("tree_too_large")
+        sizes.append(size)
+    expected = total + sum(map(len, headers)) + len(headers)
+    raw = _git(repo, ["cat-file", "--batch"], limit=expected, ids=ids)
+    if len(raw) != expected:
+        raise ValueError("invalid_tree")
+    pos = 0
+    for header, size in zip(headers, sizes, strict=True):
+        if not raw.startswith(header, pos):
+            raise ValueError("invalid_tree")
+        pos += len(header)
+        if raw[pos + size] != 10:
+            raise ValueError("invalid_tree")
+        yield raw[pos:pos + size]
+        pos += size + 1
 
 
 def _safe_content(name: str, data: bytes) -> None:
@@ -216,12 +245,7 @@ def _put(root: Path, name: str, data: bytes, mode: str) -> None:
 
 
 def _copy_base(repo: Path, root: Path, entries: dict[str, tuple[str, str]]) -> None:
-    total = 0
-    for name, (mode, object_id) in entries.items():
-        data = _base_blob(repo, object_id)
-        total += len(data)
-        if total > _MAX_TREE_SIZE:
-            raise ValueError("tree_too_large")
+    for (name, (mode, _)), data in zip(entries.items(), _base_blobs(repo, entries), strict=True):
         _safe_content(name, data)
         _put(root, name, data, mode)
 

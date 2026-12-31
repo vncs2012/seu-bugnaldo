@@ -226,7 +226,7 @@ A busca local retorna o parágrafo que contém a regra. A expressão não amplia
 | --- | --- |
 | Há várias tarefas independentes | [`coordinate --prepare`](docs/coordenacao.md#preparar-no-python-antes-de-iniciar-o-coordenador) confere revisões e vagas. Só inicie o coordenador se `ready` for verdadeiro. |
 | O cliente pode enviar a fila na primeira mensagem | [`--first-message`](docs/coordenacao.md#enviar-a-fila-na-primeira-mensagem) prepara o guia e a fila. [`--reports`](docs/coordenacao.md#registrar-resultados-por-recibo) registra os resultados com recibos locais. |
-| Vários agentes precisam de instruções curtas na fila | [`--worker-briefs`](docs/coordenacao.md#delegar-com-mensagens-menores) gera uma versão compacta por delegação. O pacote completo fica disponível para consulta. |
+| Vários agentes precisam de instruções curtas na fila | [`--worker-briefs`](docs/coordenacao.md#delegar-com-mensagens-menores) — Ativo por padrão com `--prepare`. A fila indica o resumo individual. O pacote completo fica disponível para auditoria. Orienta buscas pelo escopo e o reuso de testes válidos na mesma revisão. |
 | A mudança é simples e de baixo risco | [`--direct`](docs/coordenacao.md#execução-econômica-pelo-coordenador) permite ao coordenador editar e testar quando o escopo está autorizado e o plano permite. |
 | Já existem evidências de testes | O [tester](docs/tester.md) pode reutilizar comparações válidas da mesma revisão. [`--reuse-qa`](docs/coordenacao.md#retomar-o-qa) permite retomar a sessão de QA e [`--adaptive-qa`](docs/coordenacao.md#qa-adaptativo-opcional) aceita testes funcionais em casos elegíveis. |
 

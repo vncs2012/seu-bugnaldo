@@ -106,6 +106,35 @@ class PreflightTests(BatchFixture):
         self.assertEqual(result["next"], "dispatch")
         self.notify.assert_called_once()
 
+    def test_worker_reference_is_tied_to_project_and_private_file(self):
+        self.prepare(job={"direct": False})
+        item = workspace.read_json(self.box / "queue.json")["items"][0]
+        self.assertEqual(item["project"], workspace.project_id(self.repo))
+        self.assertEqual(item["ref"], "0.worker.json")
+        self.assertNotIn(str(self.box), str(item))
+
+    def test_readiness_rejects_modified_worker_file_and_never_replays(self):
+        original = preflight._current
+
+        def change(op, res):
+            path = self.box / "0.worker.json"
+            content = workspace.read_json(path)
+            content["scope"] = ["other.py"]
+            path.write_text(json.dumps(content))
+            return original(op, res)
+
+        with patch("bugnaldo.preflight._current", side_effect=change):
+            with self.assertRaisesRegex(ValueError, "sem repetir"):
+                self.prepare(job={"direct": False})
+        self.assertFalse((self.box / "queue.json").exists())
+        self.assertEqual(self.ticket(), workspace.read_json(self.state)["steps"]["s1"]["ticket"])
+        self.notify.assert_not_called()
+
+    def test_python_opt_out_preserves_old_format(self):
+        self.prepare(job={"direct": False}, worker_briefs=False)
+        self.assertFalse((self.box / "0.worker.json").exists())
+        self.assertNotIn("ref", workspace.read_json(self.box / "queue.json")["items"][0])
+
     def test_no_slots_no_callback_on_queued_work(self):
         result = self.prepare(job={"direct": False}, slots=0)
         self.assertFalse(result["ready"])
@@ -128,6 +157,7 @@ class PreflightTests(BatchFixture):
             {"allow_edit": "false"},
             {"allow_tests": 1},
             {"inline_direct": 1},
+            {"worker_briefs": 1},
             {"slots": True},
             {"slots": 4},
             {"on_ready": "execute"},
